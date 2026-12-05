@@ -1,0 +1,4164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#f5efe0">
+  <title>韵镜诗词 · 单文档版</title>
+  <style>
+
+    :root {
+      --paper: #f5efe0;
+      --paper-light: #faf6ec;
+      --ink: #2b2b2b;
+      --ink-soft: #5f5a52;
+      --ink-light: #8a847a;
+      --line: rgba(43, 43, 43, 0.18);
+      --seal: #9b3d32;
+      --ease-q: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      --ease-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Songti SC", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ============ 山水舞台：入场由重度模糊聚焦到清晰 ============ */
+    .scene {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      max-width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      z-index: 1;
+      overflow: hidden;
+      /* 不透明宣纸底色：即使出现 1px 缝隙或 blur 边缘采样，露出的也是同色，不会发白 */
+      background: var(--paper);
+      opacity: 0;
+      filter: blur(20px);
+      transition: opacity 0.3s ease, filter 0.3s var(--ease-soft);
+      pointer-events: none;
+    }
+    body.s-entering .scene {
+      opacity: 1;
+      filter: blur(14px);
+    }
+    body.s-entered .scene {
+      opacity: 1;
+      filter: blur(0);
+      transition: opacity 0.3s ease, filter 1.15s var(--ease-soft);
+    }
+
+    /* 父层向四周外扩，为视差位移预留行程。图片必须铺满这个父层：
+       若图片仍只有 100vw×100vh 且 inset:0，会停在外扩层的左上角，
+       右下方反而各缺一段，露出底色（移动端白边的根因）。 */
+    .parallax-layer {
+      position: absolute;
+      inset: -6%;
+      will-change: transform;
+      pointer-events: none;
+    }
+    .layer-img {
+      position: absolute;
+      inset: 0;
+      /* 跟随父层尺寸（父层已大于视口），右下角必然超出舞台 */
+      width: 100%;
+      height: 100%;
+      /* 兜底：任何情况下都不小于一个完整视口 */
+      min-width: 100vw;
+      min-height: 100vh;
+      object-fit: cover;
+      object-position: center;
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.7s ease, transform 0.85s var(--ease-soft);
+    }
+    body.s-entered .layer-img {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .layer-base  { transition-delay: 0s; }
+    .layer-far   { transition-delay: 0.18s; }
+    .layer-boat  { transition-delay: 0.36s; }
+    .layer-right { transition-delay: 0.54s; }
+    .layer-left  { transition-delay: 0.72s; }
+
+    /* ============ 山间流云：CSS 绘制的半透明扁平白带 ============ */
+    .cloud-band {
+      position: absolute;
+      left: -25%;
+      width: 150%;
+      height: 86px;
+      pointer-events: none;
+      background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.42) 26%,
+        rgba(255, 255, 255, 0.72) 50%,
+        rgba(255, 255, 255, 0.38) 74%,
+        transparent 100%);
+      filter: blur(40px);
+      opacity: 0;
+      transition: opacity 1.4s ease;
+      animation: cloudDrift 42s ease-in-out infinite alternate;
+    }
+    body.s-entered .cloud-band { opacity: 0.3; transition-delay: 1s; }
+    .cloud-a { top: 35%; animation-duration: 46s; }
+    .cloud-b {
+      top: 59%;
+      height: 110px;
+      opacity: 0;
+      animation-duration: 58s;
+      animation-direction: alternate-reverse;
+    }
+    body.s-entered .cloud-b { opacity: 0.2; }
+    @keyframes cloudDrift {
+      from { transform: translateX(-9%); }
+      to   { transform: translateX(9%); }
+    }
+
+    /* ============ 登录屏：纯宣纸初态 ============ */
+    .login-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: grid;
+      place-items: center;
+      background: var(--paper);
+      transition: opacity 0.5s ease, transform 0.6s var(--ease-soft);
+    }
+    body.s-entering .login-screen,
+    body.s-entered .login-screen {
+      opacity: 0;
+      transform: translateY(-18px);
+      pointer-events: none;
+    }
+
+    .login-card {
+      position: relative;
+      width: min(88vw, 340px);
+      padding: 18px 0 8px;
+      text-align: center;
+    }
+    .login-card.shake { animation: shake 0.36s ease; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    .seal {
+      position: absolute;
+      top: 4px;
+      right: 26px;
+      width: 33px;
+      height: 33px;
+      display: grid;
+      place-items: center;
+      background: var(--seal);
+      color: #f7f2e8;
+      font-size: 17px;
+      line-height: 1;
+      border-radius: 2px;
+      box-shadow: 0 2px 9px rgba(155, 61, 50, 0.22);
+      transform: rotate(-3deg);
+    }
+
+    .vtitle {
+      writing-mode: vertical-rl;
+      height: 148px;
+      margin: 0 auto 26px;
+      font-size: 27px;
+      font-weight: 500;
+      letter-spacing: 0.28em;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .hairline {
+      position: relative;
+      width: 72px;
+      height: 1px;
+      margin: 0 auto 24px;
+      background: var(--line);
+    }
+    .hairline::before,
+    .hairline::after {
+      content: "";
+      position: absolute;
+      top: -2px;
+      width: 5px;
+      height: 5px;
+      border: 1px solid var(--line);
+      transform: rotate(45deg);
+    }
+    .hairline::before { left: -11px; }
+    .hairline::after  { right: -11px; }
+
+    /* 回字纹折角输入框：左上 + 右下双层细线，放弃下划线 */
+    .field {
+      position: relative;
+      margin-bottom: 30px;
+      text-align: left;
+    }
+    .field-label {
+      display: block;
+      margin-bottom: 7px;
+      padding-left: 3px;
+      font-size: 11px;
+      letter-spacing: 0.24em;
+      color: var(--ink-light);
+      transition: color 0.3s ease;
+    }
+    .frame {
+      position: relative;
+      display: block;
+      padding: 13px 17px;
+      background: transparent;
+      transition: transform 0.3s ease, background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .corner {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .corner::before,
+    .corner::after {
+      content: "";
+      position: absolute;
+      border-style: solid;
+      border-width: 0;
+      border-color: rgba(43, 43, 43, 0.34);
+      transition: border-color 0.3s ease;
+    }
+    .corner::before { inset: 0; }
+    .corner::after  { inset: 5px; }
+    .corner-tl { top: 0; left: 0; }
+    .corner-br { bottom: 0; right: 0; }
+    .corner-tl::before,
+    .corner-tl::after { border-top-width: 1px; border-left-width: 1px; }
+    .corner-br::before,
+    .corner-br::after { border-bottom-width: 1px; border-right-width: 1px; }
+
+    .field input {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      font-family: inherit;
+      font-size: 16px;
+      line-height: 1.4;
+      color: var(--ink);
+      caret-color: var(--ink);
+      outline: none;
+      transition: caret-color 0.3s ease;
+    }
+    .field input::placeholder { color: rgba(138, 132, 122, 0.68); }
+
+    /* Hover：框体微放大 + 折角加深 + 极淡墨迹晕染 */
+    .field:hover .frame {
+      transform: scale(1.02);
+      background: rgba(43, 43, 43, 0.022);
+      box-shadow: inset 0 0 22px rgba(43, 43, 43, 0.055);
+    }
+    .field:hover .corner::before,
+    .field:hover .corner::after { border-color: rgba(43, 43, 43, 0.62); }
+    .field:hover .field-label { color: var(--ink-soft); }
+
+    /* Focus：朱砂光标 + 折角带微红 */
+    .field:focus-within .corner::before,
+    .field:focus-within .corner::after { border-color: rgba(166, 94, 88, 0.75); }
+    .field:focus-within .field-label { color: rgba(166, 94, 88, 0.82); }
+    .field input:focus { caret-color: #a65e58; }
+
+    .login-error {
+      min-height: 17px;
+      margin: 2px 0 10px;
+      font-size: 12px;
+      text-align: center;
+      color: var(--seal);
+    }
+
+    /* 墨色按钮：恢复原版外观，叠加悬停放大墨晕与按下回弹 */
+    .ink-btn {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: 42px;
+      border: 1px solid var(--ink);
+      background: transparent;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 15px;
+      letter-spacing: 0.28em;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.38s var(--ease-q), box-shadow 0.3s ease,
+                  color 0.32s ease, background 0.32s ease;
+    }
+    .ink-btn::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: var(--ink);
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.42s var(--ease-soft);
+      z-index: 0;
+    }
+    .ink-btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 0 18px rgba(43, 43, 43, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1;
+      transition: opacity 0.3s ease;
+    }
+    .ink-btn:hover {
+      transform: scale(1.03);
+      color: var(--paper-light);
+      box-shadow: 0 9px 22px rgba(43, 43, 43, 0.2);
+    }
+    .ink-btn:hover::before { transform: scaleX(1); }
+    .ink-btn:hover::after { opacity: 1; }
+    .ink-btn:active {
+      transform: scale(0.985) translateY(2px);
+      box-shadow: 0 3px 9px rgba(43, 43, 43, 0.16);
+    }
+    .ink-btn span { position: relative; z-index: 2; }
+
+    .login-foot {
+      margin: 16px 0 0;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--ink-light);
+    }
+
+    /* ============ 毛玻璃面板 + iframe ============ */
+    .glass-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .glass-panel {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: min(92vw, 940px);
+      height: min(80vh, 700px);
+      transform: translate(-50%, -48%) scale(0.94);
+      /* 主面板固定 0.30：约 70% 通透，山水可见；勿改为不透明纸色 */
+      background: rgba(255, 255, 255, 0.30);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 24px 70px rgba(43, 43, 43, 0.16),
+                  inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      backdrop-filter: blur(10px) saturate(1.05);
+      -webkit-backdrop-filter: blur(10px) saturate(1.05);
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
+      transition: opacity 0.65s ease 0.6s, transform 0.8s var(--ease-q) 0.6s;
+    }
+    body.s-entered .glass-panel {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+      pointer-events: auto;
+    }
+    
+
+    .panel-corner {
+      position: absolute;
+      width: 17px;
+      height: 17px;
+      border-color: rgba(43, 43, 43, 0.3);
+      border-style: solid;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .pc-tl { top: 7px; left: 7px; border-width: 1px 0 0 1px; }
+    .pc-tr { top: 7px; right: 7px; border-width: 1px 1px 0 0; }
+    .pc-bl { bottom: 7px; left: 7px; border-width: 0 0 1px 1px; }
+    .pc-br { bottom: 7px; right: 7px; border-width: 0 1px 1px 0; }
+
+    /* ============ 移动端适配 ============ */
+    @media (max-width: 640px) {
+      .parallax-layer { inset: -8%; }
+      .glass-panel {
+        left: 50%;
+        top: 50%;
+        width: 90vw;
+        height: 80vh;
+        max-height: none;
+        transform: translate(-50%, -48%) scale(0.94);
+      }
+      body.s-entered .glass-panel {
+        transform: translate(-50%, -50%) scale(1);
+      }
+      .vtitle { height: 124px; font-size: 22px; letter-spacing: 0.24em; }
+      .seal { right: 18px; width: 30px; height: 30px; }
+      .cloud-band { height: 62px; }
+      .field { margin-bottom: 26px; }
+      .frame { padding: 12px 15px; }
+      .ink-btn { height: 44px; font-size: 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+      }
+    }
+  
+    /* ===== 单文档三视图：切换只改 hidden，DOM 常驻，状态不丢 ===== */
+    .glass-panel { overflow: hidden; }
+    .view-page { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.28s ease; background: transparent; }
+    .view-page:not([hidden]) { opacity: 1; pointer-events: auto; }
+    .view-page[hidden] { display: none !important; }
+    /* 视图容器必须透明，否则不透明背景会盖住 0.30 毛玻璃面板后的山水 */
+    #view-menu, #view-detect, #view-knowledge, #view-about { background: transparent !important; }
+    .view-scroll { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+    #view-knowledge .k-app { height: 100%; overflow-y: auto; overflow-x: hidden; }
+    #view-about .a-app { height: 100%; overflow-y: auto; overflow-x: hidden; }
+    /* 检测页原 app-shell 随 body 滚动，单文档下改为 view-scroll 承载 */
+    #view-detect .app-shell { min-height: 100%; }
+
+
+#view-menu {
+      --paper: #f7f3eb;
+      --ink: #2b2b2b;
+      --ink-light: #6f6a60;
+      --seal: #9b3d32;
+      --line: rgba(111, 106, 96, 0.28);
+    }
+
+#view-menu * { box-sizing: border-box; }
+
+#view-menu, #view-menu {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+
+#view-menu {
+      font-family: "Songti SC", "STSong", "SimSun", serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+#view-menu .m-wrap {
+      position: relative;
+      height: 100%;
+      padding: 26px clamp(18px, 5vw, 52px) 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+      background:
+        radial-gradient(circle at 12% 8%, rgba(43,43,43,0.035), transparent 42%),
+        radial-gradient(circle at 88% 92%, rgba(43,43,43,0.028), transparent 45%);
+    }
+
+#view-menu .m-head { text-align: center; margin: 2px 0 clamp(20px, 5vh, 42px); }
+
+#view-menu .m-seal {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px; height: 34px;
+      margin-bottom: 12px;
+      border: 1px solid var(--seal);
+      border-radius: 2px;
+      color: var(--paper);
+      background: var(--seal);
+      font-size: 18px;
+      line-height: 1;
+      box-shadow: 0 2px 8px rgba(155,61,50,0.22);
+    }
+
+#view-menu .m-head h1 {
+      margin: 0;
+      font-size: clamp(26px, 5vw, 36px);
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-indent: 0.22em;
+    }
+
+#view-menu .m-head p {
+      margin: 10px 0 0;
+      font-size: 12px;
+      letter-spacing: 0.3em;
+      text-indent: 0.3em;
+      color: var(--ink-light);
+    }
+
+#view-menu .m-grid {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(14px, 3vw, 26px);
+    }
+
+#view-menu .m-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-height: clamp(170px, 30vh, 230px);
+      padding: 24px 22px 20px;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background: rgba(255, 253, 248, 0.62);
+      box-shadow: 0 10px 30px rgba(43,43,43,0.06), inset 0 1px 0 rgba(255,255,255,0.5);
+      color: var(--ink);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 180ms cubic-bezier(0.22,0.61,0.36,1),
+                  box-shadow 180ms cubic-bezier(0.22,0.61,0.36,1),
+                  border-color 180ms ease;
+    }
+
+#view-menu .m-card::before, #view-menu .m-card::after {
+      content: "";
+      position: absolute;
+      width: 14px; height: 14px;
+      border-color: var(--seal);
+      border-style: solid;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+#view-menu .m-card::before { top: 7px; left: 7px; border-width: 1px 0 0 1px; }
+
+#view-menu .m-card::after { bottom: 7px; right: 7px; border-width: 0 1px 1px 0; }
+
+#view-menu .m-card:hover, #view-menu .m-card:focus-visible {
+      transform: translateY(-3px);
+      border-color: rgba(155,61,50,0.42);
+      box-shadow: 0 16px 38px rgba(43,43,43,0.1), inset 0 1px 0 rgba(255,255,255,0.6);
+      outline: none;
+    }
+
+#view-menu .m-card:active { transform: translateY(-1px); }
+
+#view-menu .m-no {
+      font-size: 13px;
+      letter-spacing: 0.2em;
+      color: var(--seal);
+      border: 1px solid rgba(155,61,50,0.4);
+      border-radius: 50%;
+      width: 30px; height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 16px;
+    }
+
+#view-menu .m-card-title {
+      font-size: clamp(17px, 3vw, 21px);
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      line-height: 1.5;
+    }
+
+#view-menu .m-card-desc {
+      margin-top: 10px;
+      font-size: 12px;
+      line-height: 1.8;
+      color: var(--ink-light);
+    }
+
+#view-menu .m-go {
+      margin-top: auto;
+      padding-top: 14px;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      color: var(--seal);
+    }
+
+#view-menu .m-foot {
+      margin: auto auto 0;
+      padding-top: 22px;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      color: var(--ink-light);
+      opacity: 0.7;
+    }
+
+@media (max-width: 560px) {
+
+#view-menu .m-grid { grid-template-columns: 1fr; }
+
+#view-menu .m-card { min-height: 140px; padding: 18px 18px 16px; }
+
+#view-menu .m-no { margin-bottom: 10px; }
+
+    
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+#view-menu .m-card { transition: none; }
+
+    
+}
+
+  
+
+#view-detect {
+  --paper: #f5efe0;
+  --ink: #2b2b2b;
+  --ink-light: #6f6a60;
+  --ink-faint: rgba(43, 43, 43, 0.08);
+  --seal: #9b3d32;
+  /* 选句/选字框选高亮：主界面悬停与修改页选中共用同一视觉 */
+  --az-highlight-bg: rgba(155, 61, 50, 0.14);
+  /* 选句 / 选字 hover：平滑 ease-out，无过冲 */
+  --ease-hover: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+#view-detect .lead {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+#view-detect * {
+  box-sizing: border-box;
+}
+
+#view-detect, #view-detect {
+  min-height: 100%;
+  margin: 0;
+}
+
+#view-detect {
+  color: var(--ink);
+  font-family: "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
+  /* 全局滚动：仅约束横向，纵向交给 body 自然滚动 */
+  overflow-x: hidden;
+  position: relative;
+}
+
+#view-detect .ink-wash {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(28px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+#view-detect .ink-wash-1 {
+  width: 380px;
+  height: 380px;
+  top: -120px;
+  left: -90px;
+  background: radial-gradient(circle, rgba(43, 43, 43, 0.10) 0%, rgba(43, 43, 43, 0.03) 45%, transparent 70%);
+}
+
+#view-detect .ink-wash-2 {
+  width: 460px;
+  height: 460px;
+  bottom: -160px;
+  right: -120px;
+  background: radial-gradient(circle, rgba(43, 43, 43, 0.09) 0%, rgba(43, 43, 43, 0.025) 50%, transparent 72%);
+}
+
+#view-detect .ink-wash-3 {
+  width: 260px;
+  height: 260px;
+  top: 42%;
+  left: 8%;
+  background: radial-gradient(circle, rgba(43, 43, 43, 0.045) 0%, transparent 68%);
+}
+
+#view-detect .app-shell {
+  position: relative;
+  z-index: 1;
+  /* 由内容撑高，不再锁定视口高度；页面整体随 body 滚动 */
+  min-height: 100vh;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 48px 32px;
+  display: flex;
+  flex-direction: column;
+}
+
+#view-detect .view {
+  /* 内容驱动高度，参与 app-shell 的自然流 */
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+#view-detect .view[hidden] {
+  display: none;
+}
+
+#view-detect .back-to-menu {
+  position: static;
+  align-self: flex-start;
+  width: max-content;
+  margin: 0 0 12px 0;
+  padding: 6px 12px;
+  border: 1px solid rgba(155, 61, 50, 0.35);
+  border-radius: 2px;
+  background: rgba(247, 243, 235, 0.9);
+  color: var(--seal);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+#view-detect .back-to-menu:hover { background: rgba(155, 61, 50, 0.08); border-color: var(--seal); }
+
+#view-detect .back-to-menu[hidden] { display: none !important; }
+
+#view-detect .site-header {
+  text-align: center;
+  flex-shrink: 0;
+  margin-bottom: 14px;
+}
+
+#view-detect .site-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+}
+
+#view-detect .site-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ink-light);
+  letter-spacing: 0.18em;
+}
+
+#view-detect .input-section {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+#view-detect .form-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+#view-detect .form-row[hidden] { display: none; }
+
+#view-detect .field-label {
+  font-size: 14px;
+  color: var(--ink-light);
+  letter-spacing: 0.1em;
+}
+
+#view-detect .form-select {
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(43, 43, 43, 0.35);
+  border-radius: 0;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  padding: 4px 22px 5px 6px;
+  cursor: pointer;
+  outline: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-light) 50%),
+                    linear-gradient(135deg, var(--ink-light) 50%, transparent 50%);
+  background-position: calc(100% - 10px) 12px, calc(100% - 5px) 12px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+#view-detect .form-select:focus {
+  border-bottom-color: var(--ink);
+}
+
+#view-detect .title-row {
+  justify-content: flex-start;
+  padding-left: 2px;
+}
+
+#view-detect .poem-title-input {
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-width: 120px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(43, 43, 43, 0.35);
+  border-radius: 0;
+  padding: 4px 6px 5px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#view-detect .poem-title-input::placeholder {
+  color: var(--ink-light);
+  opacity: 0.7;
+}
+
+#view-detect .poem-title-input:focus {
+  border-bottom-color: var(--ink);
+}
+
+#view-detect .title-row {
+  gap: 12px;
+}
+
+#view-detect .title-row .field-label {
+  white-space: nowrap;
+  flex: 0 0 auto;
+  min-width: 0;
+  letter-spacing: 0.06em;
+}
+
+#view-detect .title-row .poem-title-input {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+
+#view-detect .title-row { gap: 8px; }
+
+#view-detect .title-row .field-label { font-size: 13px; letter-spacing: 0.02em; }
+
+
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+
+#view-detect .title-row { gap: 8px; padding-left: 0; }
+
+#view-detect .title-row .field-label { font-size: 12px; letter-spacing: 0.02em; }
+
+
+}
+
+#view-detect .ci-combo {
+  position: relative;
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-width: 0;
+}
+
+#view-detect .ci-combo .poem-title-input {
+  display: block;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
+#view-detect .ci-combo-menu {
+  position: absolute;
+  z-index: 40;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 250px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  background: rgba(247, 243, 235, 0.98);
+  border: 1px solid rgba(43, 43, 43, 0.28);
+  border-radius: 3px;
+  box-shadow: 0 8px 22px rgba(43, 43, 43, 0.14);
+}
+
+#view-detect .ci-combo-menu[hidden] { display: none; }
+
+#view-detect .ci-combo-item {
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#view-detect .ci-combo-item:hover, #view-detect .ci-combo-item.is-active {
+  background: rgba(155, 61, 50, 0.10);
+  color: var(--seal);
+}
+
+#view-detect .ci-combo-empty {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+#view-detect .poem-input {
+  display: block;
+  width: 100%;
+  min-height: 88px;
+  resize: none;
+  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(43, 43, 43, 0.18);
+  border-radius: 2px;
+  padding: 12px 16px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.9;
+  outline: none;
+  box-shadow: inset 0 0 24px rgba(43, 43, 43, 0.02);
+  /* 输入框保留正常文本选中/复制能力（与诗句区的 user-select:none 隔离） */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#view-detect .poem-input::placeholder {
+  color: var(--ink-light);
+  opacity: 0.7;
+}
+
+#view-detect .poem-input:focus {
+  border-color: rgba(43, 43, 43, 0.42);
+}
+
+#view-detect .action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+#view-detect .ink-button {
+  appearance: none;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 15px;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  padding: 7px 30px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+#view-detect .ink-button:hover {
+  background: transparent;
+  color: var(--ink);
+}
+
+#view-detect .hint-text {
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+#view-detect .decor-section {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 18px 0 14px;
+  /* 取消独立滚动条：诗句区随 body 全局滚动，高度由内容决定 */
+}
+
+#view-detect .decor-verse {
+  margin: auto 0;
+  font-size: 34px;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  color: rgba(43, 43, 43, 0.55);
+  white-space: nowrap;
+}
+
+#view-detect .annotated-poem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+#view-detect .poem-display-title {
+  margin: 0 0 10px;
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  text-align: center;
+  cursor: default;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#view-detect .annotated-line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-wrap: nowrap;
+  line-height: 1;
+}
+
+#view-detect .view-main .annotated-line {
+  cursor: pointer;
+  border-radius: 3px;
+  position: relative;
+  isolation: isolate;
+}
+
+#view-detect .view-main .annotated-line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--az-highlight-bg);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+  transition: opacity 220ms var(--ease-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+#view-detect .view-main .annotated-line:hover::before {
+    opacity: 1;
+    transition-duration: 160ms;
+  }
+
+
+}
+
+#view-detect .az-char {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 2.1em;
+}
+
+#view-detect .az-pz {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--seal);
+  font-family: "Songti SC", "SimSun", serif;
+}
+
+#view-detect .az-pz.is-poly {
+  color: var(--ink-light);
+}
+
+#view-detect .az-pz.is-manual {
+  position: relative;
+  font-weight: 500;
+}
+
+#view-detect .az-pz.is-manual::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--seal);
+}
+
+#view-detect .az-glyph {
+  font-size: 26px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+#view-detect .az-punct {
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--ink);
+  padding: 0 1px;
+  align-self: flex-end;
+}
+
+#view-detect .az-hover-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-light);
+  text-align: center;
+}
+
+#view-detect .az-poly-note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-light);
+  text-align: center;
+}
+
+#view-detect .result-section {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  border-top: 1px solid var(--ink-faint);
+  padding-top: 14px;
+}
+
+#view-detect .result-scroll {
+  /* 取消结果区独立滚动条：内容自然撑高，随 body 一起滚动 */
+  padding-right: 8px;
+}
+
+#view-detect .result-content {
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+#view-detect .result-placeholder {
+  margin: 0;
+  color: var(--ink-light);
+  font-size: 13px;
+  text-align: center;
+}
+
+#view-detect .result-structure-error {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--seal);
+  background: rgba(155, 61, 50, 0.06);
+  border-left: 3px solid var(--seal);
+}
+
+#view-detect .result-title-hint {
+  margin: 6px 0 0 14px;
+  padding-left: 10px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-light);
+  border-left: 2px solid var(--ink-faint);
+}
+
+#view-detect .rules-block {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ink-faint);
+}
+
+#view-detect .rules-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+#view-detect .rules-structure {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-light);
+}
+
+#view-detect .rules-row {
+  margin-bottom: 12px;
+}
+
+#view-detect .rules-row-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+#view-detect .rules-name {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+#view-detect .rules-badge {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1.6;
+  padding: 0 8px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+}
+
+#view-detect .rules-badge-pass {
+  color: var(--ink-light);
+  border-color: rgba(43, 43, 43, 0.25);
+  background: rgba(43, 43, 43, 0.04);
+}
+
+#view-detect .rules-badge-fail {
+  color: var(--seal);
+  border-color: rgba(155, 61, 50, 0.5);
+  background: rgba(155, 61, 50, 0.08);
+}
+
+#view-detect .rules-badge-unknown {
+  color: var(--ink-light);
+  border-color: rgba(43, 43, 43, 0.18);
+  border-style: dashed;
+  background: transparent;
+}
+
+#view-detect .rules-badge-skip {
+  color: var(--ink-light);
+  border-color: rgba(43, 43, 43, 0.15);
+  background: transparent;
+}
+
+#view-detect .rules-badge-maybe {
+  color: #8a6732;
+  border-color: rgba(138, 103, 50, 0.5);
+  background: rgba(138, 103, 50, 0.08);
+}
+
+#view-detect .rules-cut {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--seal);
+}
+
+#view-detect .rules-acc-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  line-height: 1.4;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+#view-detect .rules-acc-trigger:focus-visible {
+  outline: 1px solid var(--seal);
+  outline-offset: 2px;
+}
+
+#view-detect .rules-chevron {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--ink-light);
+  transform: rotate(-90deg);
+  transition: transform 0.18s ease;
+}
+
+#view-detect .rules-row.is-open .rules-chevron { transform: rotate(0deg); }
+
+#view-detect .rules-notes[hidden] { display: none; }
+
+@media (max-width: 640px) {
+
+#view-detect .rules-acc-trigger { min-height: 44px; }
+
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+#view-detect .rules-chevron { transition: none; }
+
+
+}
+
+#view-detect .rules-notes {
+  margin: 0;
+  padding-left: 20px;
+}
+
+#view-detect .rules-notes li {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--ink-light);
+}
+
+#view-detect .rules-foot {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--ink-light);
+}
+
+#view-detect .rules-poly {
+  margin: 14px 0 8px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--seal);
+  background: rgba(138, 103, 50, 0.06);
+}
+
+#view-detect .rules-poly-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--seal);
+  margin-bottom: 4px;
+}
+
+#view-detect .rules-poly-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+#view-detect .rules-poly-list li {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--ink-light);
+}
+
+#view-detect .result-grade {
+  margin: 0 0 6px;
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  color: var(--seal);
+}
+
+#view-detect .result-disclaimer {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink-light);
+}
+
+#view-detect .result-rhyme-note {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink-light);
+}
+
+#view-detect .result-rhyme-note .tip-icon { margin-left: 2px; }
+
+#view-detect .soul-appreciation {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--ink-faint);
+}
+
+#view-detect .soul-appreciation:empty { display: none; }
+
+#view-detect .soul-placeholder {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  letter-spacing: 0.08em;
+  color: var(--ink-light);
+  text-align: center;
+}
+
+@keyframes scorePulse {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.22); }
+  65%  { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+
+@keyframes badgeFade {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+#view-detect .result-grade.is-updated .score-value {
+  display: inline-block;
+  animation: scorePulse 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#view-detect .update-badge {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 7px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--paper);
+  background: var(--seal);
+  border-radius: 2px;
+  vertical-align: middle;
+  animation: badgeFade 320ms ease-out;
+}
+
+#view-detect .score-delta {
+  margin-left: 8px;
+  font-size: 14px;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+#view-detect .score-delta.is-up { color: #a82828; }
+
+#view-detect .score-delta.is-down { color: #2f6b3c; }
+
+#view-detect .score-delta.is-flat { color: var(--ink-light); font-size: 12px; }
+
+#view-detect .result-change {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--seal);
+  line-height: 1.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+#view-detect .result-grade.is-updated .score-value, #view-detect .update-badge { animation: none; }
+
+
+}
+
+#view-detect .result-summary {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+#view-detect .pz-block {
+  margin: 0 0 10px;
+}
+
+#view-detect .pz-title {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+#view-detect .pz-list {
+  margin: 0;
+  padding-left: 16px;
+  list-style: none;
+}
+
+#view-detect .pz-list li {
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--ink-light);
+  overflow-wrap: break-word;
+}
+
+#view-detect .pz-list.is-collapsed .pz-extra {
+  display: none;
+}
+
+#view-detect .pz-more {
+  display: inline-block;
+  margin: 4px 0 0 16px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--seal);
+  background: none;
+  border: none;
+  border-bottom: 1px dashed var(--seal);
+  cursor: pointer;
+}
+
+#view-detect .pz-more:hover {
+  opacity: 0.75;
+}
+
+#view-detect .pz-foot {
+  margin: 4px 0 0 16px;
+  font-size: 11px;
+  color: var(--ink-light);
+}
+
+#view-detect .edit-header {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+
+#view-detect .edit-poem-section {
+  flex-shrink: 0;
+  padding: 14px 0 10px;
+  border-bottom: 1px solid var(--ink-faint);
+}
+
+#view-detect .view-edit .annotated-line {
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#view-detect .view-edit .az-char {
+  cursor: pointer;
+  border-radius: 2px;
+  position: relative;
+  isolation: isolate;
+}
+
+#view-detect .view-edit .az-char::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--az-highlight-bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+
+#view-detect .view-edit .az-char:hover::before {
+    opacity: 1;
+    transition-duration: 160ms;
+  }
+
+
+}
+
+#view-detect .view-edit .az-char.is-selected::before {
+  opacity: 1;
+}
+
+#view-detect .drag-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-light);
+  text-align: center;
+}
+
+#view-detect .view-edit .az-char {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#view-detect .view-edit .az-char.is-ghost-source {
+  opacity: 0.35;
+  outline: 1px dashed var(--seal);
+  outline-offset: 1px;
+  background: transparent;
+}
+
+#view-detect .view-edit .az-char.is-ghost-source::before {
+  opacity: 0;
+}
+
+#view-detect .drag-float {
+  will-change: transform;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#view-detect .drag-float-inner span {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#view-detect .drag-float-inner {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 2.1em;
+  background: var(--paper);
+  border: 1px solid var(--seal);
+  border-radius: 2px;
+  box-shadow: 0 4px 12px rgba(43, 43, 43, 0.18);
+  will-change: transform, opacity;
+}
+
+#view-detect .drag-insert-line {
+  width: 2px;
+  background: var(--seal);
+  box-shadow: 0 0 5px rgba(168, 42, 42, 0.4);
+  pointer-events: none;
+  z-index: 9998;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+#view-detect .view-edit .az-char { transition: none; }
+
+#view-detect .view-main .annotated-line::before, #view-detect .view-edit .az-char::before { transition: none; }
+
+
+}
+
+#view-detect .edit-analysis-section {
+  flex-shrink: 0;
+  padding: 12px 0 6px;
+}
+
+#view-detect .edit-expected, #view-detect .edit-current {
+  margin: 0 0 4px;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+#view-detect .edit-expected strong, #view-detect .edit-current strong {
+  color: var(--seal);
+  font-weight: 500;
+}
+
+#view-detect .edit-expected.is-note {
+  color: var(--ink-light);
+  font-style: italic;
+}
+
+#view-detect .edit-candidate-section {
+  flex: 0 0 auto;
+  padding: 8px 0;
+  /* 与主页面一致：候选区不再独立滚动，随 body 全局滚动 */
+}
+
+#view-detect .reading-switch {
+  border: 1px solid rgba(160, 62, 42, 0.35);
+  border-left: 3px solid var(--seal);
+  border-radius: 3px;
+  background: rgba(160, 62, 42, 0.05);
+  padding: 10px 14px 12px;
+  margin: 0 0 14px;
+}
+
+#view-detect .reading-switch[hidden] { display: none; }
+
+#view-detect .reading-switch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+#view-detect .reading-switch-label {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+#view-detect .reading-reset {
+  border: none;
+  background: transparent;
+  color: var(--ink-light);
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+}
+
+#view-detect .reading-reset[hidden] { display: none; }
+
+#view-detect .reading-switch-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+#view-detect .reading-btn {
+  flex: 0 0 auto;
+  min-width: 92px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--ink-light);
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid var(--ink-faint);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+#view-detect .reading-btn:hover { border-color: var(--seal); }
+
+#view-detect .reading-btn.is-active {
+  color: #fff;
+  background: var(--seal);
+  border-color: var(--seal);
+}
+
+#view-detect .rhyme-group-switch {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(155, 61, 50, 0.24);
+}
+
+#view-detect .rhyme-group-switch[hidden] { display: none; }
+
+#view-detect .rhyme-group-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink-light);
+}
+
+#view-detect .rhyme-group-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+
+#view-detect .rhyme-group-btn {
+  min-width: 72px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--ink-light);
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid var(--ink-faint);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+#view-detect .rhyme-group-btn:hover { border-color: var(--seal); }
+
+#view-detect .rhyme-group-btn.is-active {
+  color: #fff;
+  background: var(--seal);
+  border-color: var(--seal);
+}
+
+#view-detect .reading-switch-tip {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ink-light);
+}
+
+#view-detect .custom-analysis {
+  border: 1px solid var(--ink-faint);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 10px 14px 12px;
+  margin: 0 0 14px;
+}
+
+#view-detect .custom-status {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-light);
+}
+
+#view-detect .custom-status.is-active {
+  color: var(--seal);
+}
+
+#view-detect .custom-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#view-detect .custom-input-label {
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+#view-detect .custom-char {
+  width: 2.6em;
+  height: 2em;
+  text-align: center;
+  font-family: inherit;
+  font-size: 20px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(43, 43, 43, 0.22);
+  border-radius: 2px;
+  outline: none;
+  /* 输入框保留选区与复制能力 */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#view-detect .custom-char:focus {
+  border-color: var(--seal);
+}
+
+#view-detect .custom-char:disabled {
+  background: rgba(43, 43, 43, 0.04);
+  color: var(--ink-light);
+  cursor: not-allowed;
+}
+
+#view-detect .custom-apply {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--paper);
+  background: var(--seal);
+  border: 1px solid var(--seal);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+#view-detect .custom-apply:disabled {
+  background: rgba(43, 43, 43, 0.06);
+  border-color: rgba(43, 43, 43, 0.18);
+  color: var(--ink-light);
+  cursor: not-allowed;
+}
+
+#view-detect .custom-apply:not(:disabled):hover {
+  transform: translateY(-1px);
+  opacity: 0.9;
+}
+
+#view-detect .custom-tip {
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+#view-detect .custom-result {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+#view-detect .custom-result:empty {
+  display: none;
+}
+
+#view-detect .custom-result-head {
+  margin: 0 0 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed var(--ink-faint);
+}
+
+#view-detect .custom-result-head .is-fit {
+  color: #2f6b3c;
+}
+
+#view-detect .custom-result-head .is-unfit {
+  color: var(--seal);
+}
+
+#view-detect .custom-rule-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+#view-detect .custom-rule-name {
+  min-width: 4em;
+  color: var(--ink);
+}
+
+#view-detect .custom-rule-status {
+  font-weight: 500;
+}
+
+#view-detect .custom-rule-status.is-new-fail {
+  color: var(--seal);
+}
+
+#view-detect .custom-rule-status.is-pass {
+  color: #2f6b3c;
+}
+
+#view-detect .custom-rule-status.is-unknown {
+  color: var(--ink-light);
+}
+
+#view-detect .custom-rule-note {
+  color: var(--ink-light);
+  font-size: 12px;
+}
+
+#view-detect .mode-switch {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  margin: 0 0 12px;
+}
+
+#view-detect .mode-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid rgba(43, 43, 43, 0.25);
+  border-radius: 0;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  padding: 4px 20px;
+  color: var(--ink-light);
+  cursor: pointer;
+}
+
+#view-detect .mode-btn + .mode-btn {
+  border-left: none;
+}
+
+#view-detect .mode-btn.is-active {
+  background: rgba(43, 43, 43, 0.86);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+#view-detect .candidate-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+#view-detect .candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#view-detect .candidate-group + .candidate-group .candidate-group-label {
+  border-left-color: rgba(43, 43, 43, 0.15);
+}
+
+#view-detect .candidate-group-label {
+  margin: 0 0 8px;
+  padding-left: 9px;
+  border-left: 2px solid rgba(43, 43, 43, 0.28);
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+#view-detect .candidate-group-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#view-detect .candidate-item {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(43, 43, 43, 0.25);
+  border-radius: 2px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+#view-detect .candidate-item.is-preferred {
+  background: rgba(43, 43, 43, 0.06);
+}
+
+#view-detect .candidate-item.is-tone-ref {
+  border-style: dashed;
+  color: var(--ink-light);
+}
+
+#view-detect .candidate-item.is-tone-ref .cand-pz {
+  color: var(--ink-light);
+}
+
+#view-detect .cand-tone-ref-tag {
+  font-size: 10px;
+  color: var(--ink-faint);
+  margin-left: 5px;
+  letter-spacing: 0.05em;
+}
+
+#view-detect .candidate-item:hover {
+  background: rgba(155, 61, 50, 0.10);
+  border-color: var(--seal);
+}
+
+#view-detect .candidate-item .cand-pz {
+  font-size: 11px;
+  color: var(--seal);
+  margin-left: 4px;
+}
+
+#view-detect .candidate-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-light);
+}
+
+#view-detect .candidate-section {
+  padding: 10px 12px 12px;
+  border-radius: 3px;
+}
+
+#view-detect .candidate-section-syn {
+  border: 1px solid rgba(43, 43, 43, 0.18);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+#view-detect .candidate-section-rhythm {
+  margin-top: 14px;
+  border: 1px dashed rgba(155, 61, 50, 0.5);
+  background: rgba(155, 61, 50, 0.05);
+}
+
+#view-detect .candidate-section-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+#view-detect .candidate-section-syn .candidate-section-title {
+  color: var(--ink);
+}
+
+#view-detect .candidate-section-rhythm .candidate-section-title {
+  color: var(--seal);
+}
+
+#view-detect .candidate-item.is-rhythm-ref {
+  border: 1px dashed rgba(155, 61, 50, 0.55);
+  color: var(--seal);
+  background: rgba(155, 61, 50, 0.06);
+}
+
+#view-detect .candidate-item.is-rhythm-ref .cand-pz {
+  color: var(--seal);
+}
+
+#view-detect .candidate-note {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#view-detect .candidate-note-mild {
+  color: var(--ink-light);
+}
+
+#view-detect .candidate-note-alert {
+  color: var(--seal);
+  font-weight: 500;
+}
+
+#view-detect .edit-action-row {
+  flex-shrink: 0;
+  text-align: center;
+  padding-top: 10px;
+  border-top: 1px solid var(--ink-faint);
+}
+
+#view-detect .pattern-row {
+  justify-content: center;
+  padding-left: 0;
+}
+
+#view-detect .input-section .form-row:not(.title-row) .field-label {
+  min-width: 4.2em;
+  text-align: right;
+}
+
+#view-detect .ink-native-select {
+  display: none;
+}
+
+#view-detect .ink-dd {
+  position: relative;
+  flex: 0 0 auto;
+  font-size: 14px;
+}
+
+#view-detect .ink-dd-trigger {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 208px;
+  min-height: 30px;
+  padding: 5px 26px 6px 12px;
+  background: rgba(245, 239, 224, 0.5);
+  border: 1px solid rgba(43, 43, 43, 0.28);
+  border-radius: 3px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 220ms ease, box-shadow 260ms ease;
+}
+
+#view-detect .ink-dd-trigger::before, #view-detect .ink-dd-option::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: 220%;
+  height: 340%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(43, 43, 43, 0.16) 0%, rgba(43, 43, 43, 0.08) 38%, rgba(43, 43, 43, 0) 72%);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.45);
+  transition: opacity 320ms ease,
+              transform 480ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  pointer-events: none;
+}
+
+#view-detect .ink-dd-trigger:hover, #view-detect .ink-dd.is-open .ink-dd-trigger {
+  border-color: rgba(155, 61, 50, 0.45);
+  box-shadow: 0 1px 8px rgba(43, 43, 43, 0.08);
+}
+
+#view-detect .ink-dd-trigger:hover::before, #view-detect .ink-dd.is-open .ink-dd-trigger::before, #view-detect .ink-dd-option:hover::before, #view-detect .ink-dd-option:focus::before, #view-detect .ink-dd-option.is-selected::before {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+#view-detect .ink-dd-value {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#view-detect .ink-dd-arrow {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -5px;
+  border-right: 1px solid var(--ink-light);
+  border-bottom: 1px solid var(--ink-light);
+  transform: rotate(45deg);
+  transition: transform 340ms cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 220ms ease;
+}
+
+#view-detect .ink-dd.is-open .ink-dd-arrow {
+  margin-top: -2px;
+  border-color: var(--seal);
+  transform: rotate(225deg);
+}
+
+#view-detect .ink-dd-menu {
+  position: absolute;
+  z-index: 60;
+  left: 0;
+  top: calc(100% + 5px);
+  width: 100%;
+  /* 词谱等长列表限高：超出滚动，避免下拉占满整屏 */
+  max-height: 250px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: rgba(250, 246, 235, 0.98);
+  border: 1px solid rgba(43, 43, 43, 0.18);
+  border-radius: 4px;
+  box-shadow: 0 10px 26px rgba(43, 43, 43, 0.14), 0 1px 3px rgba(43, 43, 43, 0.08);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.92);
+  transform-origin: top center;
+  pointer-events: none;
+  transition: opacity 180ms ease,
+              transform 340ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+#view-detect .ink-dd.is-open .ink-dd-menu {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+#view-detect .ink-dd-option {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 7px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  border-radius: 2px;
+  cursor: pointer;
+  outline: none;
+  transition: color 200ms ease;
+}
+
+#view-detect .ink-dd-option:hover, #view-detect .ink-dd-option:focus, #view-detect .ink-dd-option.is-selected {
+  color: var(--seal);
+}
+
+#view-detect .ink-dd-option.is-selected {
+  font-weight: 600;
+}
+
+#view-detect .ink-dd-option.is-selected::after {
+  content: '✓';
+  float: right;
+  color: var(--seal);
+  font-size: 12px;
+}
+
+#view-detect .pattern-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-light);
+}
+
+#view-detect .pattern-hint .tip-icon {
+  margin-left: 2px;
+  margin-right: 1px;
+}
+
+#view-detect .pz-subtitle {
+  margin: 6px 0 2px;
+  font-size: 11px;
+  color: var(--ink-light);
+}
+
+#view-detect .pz-list.pz-relaxed-list li.pz-relaxed-item {
+  color: var(--ink-light);
+  opacity: 0.72;
+}
+
+#view-detect .pz-relaxed-item .tip-icon {
+  margin-left: 6px;
+}
+
+#view-detect .tip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-left: 4px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ink-light);
+  border: 1px solid rgba(111, 106, 96, 0.45);
+  border-radius: 50%;
+  cursor: help;
+  vertical-align: middle;
+  transition: color 160ms ease, border-color 160ms ease, transform 220ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#view-detect .tip-icon:hover, #view-detect .tip-icon:focus, #view-detect .tip-icon.is-active {
+  color: var(--seal);
+  border-color: var(--seal);
+  outline: none;
+  transform: scale(1.18);
+}
+
+.tip-pop {
+  position: fixed;
+  z-index: 9999;
+  left: 8px;
+  top: 8px;
+  max-width: 290px;
+  min-width: 190px;
+  padding: 10px 12px 11px;
+  background: rgba(250, 246, 235, 0.96);
+  border: 1px solid rgba(111, 106, 96, 0.28);
+  border-radius: 5px;
+  box-shadow: 0 6px 20px rgba(43, 43, 43, 0.16), 0 1px 3px rgba(43, 43, 43, 0.08);
+  color: var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px) scale(0.82);
+  transform-origin: center bottom;
+  transition: opacity 180ms ease,
+              transform 320ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.tip-pop.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.tip-pop.is-pinned {
+  pointer-events: auto;
+  border-color: rgba(155, 61, 50, 0.4);
+}
+
+.tip-pop-title {
+  margin-bottom: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--seal);
+  letter-spacing: 0.04em;
+}
+
+.tip-pop-body {
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+.tip-pop-body .tip-line {
+  margin: 0 0 3px;
+}
+
+.tip-pop-body .tip-line:last-child {
+  margin-bottom: 0;
+}
+
+.tip-pop-body .tip-label {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tip-pop .tip-detail {
+  display: none;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 0 0;
+  border: none;
+  border-top: 1px solid rgba(111, 106, 96, 0.2);
+  background: transparent;
+  color: var(--seal);
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tip-pop .tip-detail:hover { text-decoration: underline; }
+
+.tip-pop .tip-detail:focus-visible { outline: 1px solid var(--seal); outline-offset: 2px; }
+
+
+
+#view-knowledge {
+      --paper: #f7f3eb;
+      --paper-soft: rgba(255, 253, 248, 0.72);
+      --ink: #2b2b2b;
+      --ink-light: #6f6a60;
+      --seal: #9b3d32;
+      --line: rgba(111, 106, 96, 0.24);
+      --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+
+#view-knowledge * { box-sizing: border-box; }
+
+#view-knowledge, #view-knowledge { height: 100%; margin: 0; overflow: hidden; }
+
+#view-knowledge {
+      font-family: "Songti SC", "STSong", "SimSun", serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+#view-knowledge .k-app {
+      height: 100%;
+      display: flex;
+      align-items: flex-start;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+#view-knowledge .k-side {
+      position: sticky;
+      top: 0;
+      align-self: flex-start;
+      flex: 0 0 226px;
+      width: 226px;
+      height: 100%;
+      max-height: 100%;
+      padding: 20px 13px 18px;
+      border-right: 1px solid var(--line);
+      background: rgba(246, 241, 231, 0.92);
+      z-index: 5;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(155, 61, 50, 0.34) transparent;
+      transition: width 260ms var(--ease), flex-basis 260ms var(--ease), padding 260ms var(--ease);
+    }
+
+#view-knowledge .k-side::-webkit-scrollbar { width: 6px; }
+
+#view-knowledge .k-side::-webkit-scrollbar-track { background: transparent; }
+
+#view-knowledge .k-side::-webkit-scrollbar-thumb {
+      background: rgba(155, 61, 50, 0.28);
+      border-radius: 3px;
+    }
+
+#view-knowledge .k-side::-webkit-scrollbar-thumb:hover { background: rgba(155, 61, 50, 0.46); }
+
+#view-knowledge .k-side-head { padding: 0 6px 13px; border-bottom: 1px solid var(--line); }
+
+#view-knowledge .k-side-head b { display: block; font-size: 16px; letter-spacing: 0.1em; font-weight: 600; }
+
+#view-knowledge .k-side-head small {
+      display: block; margin-top: 5px; font-size: 10px;
+      letter-spacing: 0.22em; color: var(--ink-light);
+    }
+
+#view-knowledge .k-side-body { margin-top: 14px; }
+
+#view-knowledge .k-side-foot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+#view-knowledge .k-mini-btn {
+      display: block; width: 100%; padding: 7px 4px;
+      border: 1px solid var(--line); border-radius: 2px;
+      background: transparent; color: var(--ink-light);
+      font-family: inherit; font-size: 11px; letter-spacing: 0.12em;
+      cursor: pointer; transition: color 160ms ease, border-color 160ms ease;
+    }
+
+#view-knowledge .k-mini-btn:hover { color: var(--seal); border-color: rgba(155,61,50,0.42); }
+
+#view-knowledge .k-group { margin: 0 0 10px; }
+
+#view-knowledge .k-group-trigger {
+      position: relative; isolation: isolate; overflow: hidden;
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; min-height: 32px; padding: 6px 26px 7px 10px;
+      background: rgba(245, 239, 224, 0.5);
+      border: 1px solid rgba(43, 43, 43, 0.26);
+      border-radius: 3px;
+      color: var(--ink); font-family: inherit; font-size: 13px;
+      letter-spacing: 0.08em; text-align: left; cursor: pointer; outline: none;
+      transition: border-color 220ms ease, box-shadow 260ms ease;
+    }
+
+#view-knowledge .k-group-trigger::before {
+      content: ''; position: absolute; z-index: -1; left: 50%; top: 50%;
+      width: 220%; height: 340%; border-radius: 50%;
+      background: radial-gradient(circle, rgba(43,43,43,0.16) 0%, rgba(43,43,43,0.08) 38%, rgba(43,43,43,0) 72%);
+      opacity: 0; transform: translate(-50%, -50%) scale(0.45);
+      transition: opacity 320ms ease, transform 480ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      pointer-events: none;
+    }
+
+#view-knowledge .k-group-trigger:hover::before, #view-knowledge .k-group.is-open .k-group-trigger::before {
+      opacity: 1; transform: translate(-50%, -50%) scale(1);
+    }
+
+#view-knowledge .k-group-trigger:hover, #view-knowledge .k-group.is-open .k-group-trigger {
+      border-color: rgba(155, 61, 50, 0.45); box-shadow: 0 1px 8px rgba(43,43,43,0.08);
+    }
+
+#view-knowledge .k-group-value { position: relative; z-index: 1; white-space: nowrap; }
+
+#view-knowledge .k-group-arrow {
+      position: absolute; z-index: 1; right: 10px; top: 50%;
+      width: 7px; height: 7px; margin-top: -5px;
+      border-right: 1px solid var(--ink-light); border-bottom: 1px solid var(--ink-light);
+      transform: rotate(45deg);
+      transition: transform 340ms cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 220ms ease;
+    }
+
+#view-knowledge .k-group.is-open .k-group-arrow { margin-top: -2px; border-color: var(--seal); transform: rotate(225deg); }
+
+#view-knowledge .k-group-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 300ms var(--ease), opacity 220ms ease;
+    }
+
+#view-knowledge .k-group.is-open .k-group-panel { grid-template-rows: 1fr; opacity: 1; }
+
+#view-knowledge .k-group-panel > ul { overflow: hidden; min-height: 0; list-style: none; margin: 0; padding: 0; }
+
+#view-knowledge .k-toc { list-style: none; margin: 0; padding: 4px 0 0; }
+
+#view-knowledge .k-toc li { margin: 2px 0; }
+
+#view-knowledge .k-toc a {
+      display: block; padding: 7px 9px 7px 12px;
+      border-left: 2px solid transparent; border-radius: 2px;
+      color: var(--ink-light); font-size: 12px; line-height: 1.5;
+      text-decoration: none;
+      transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+    }
+
+#view-knowledge .k-toc a:hover, #view-knowledge .k-toc a.is-active {
+      color: var(--seal); background: rgba(155, 61, 50, 0.06); border-left-color: var(--seal);
+    }
+
+#view-knowledge .k-main { flex: 1 1 auto; min-width: 0; }
+
+#view-knowledge .k-toolbar {
+      position: sticky; top: 0; z-index: 4;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px clamp(16px, 4vw, 36px);
+      border-bottom: 1px solid var(--line);
+      background: rgba(247, 243, 235, 0.94);
+      backdrop-filter: blur(4px);
+    }
+
+#view-knowledge .k-tool-left { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; min-width: 0; }
+
+#view-knowledge .k-drawer-toggle {
+      flex: 0 0 auto; white-space: nowrap;
+      padding: 6px 10px; border: 1px solid var(--line); border-radius: 2px;
+      background: transparent; color: var(--ink-light);
+      font-family: inherit; font-size: 12px; letter-spacing: 0.08em; cursor: pointer;
+      transition: color 160ms ease, border-color 160ms ease;
+    }
+
+#view-knowledge .k-drawer-toggle:hover { color: var(--seal); border-color: rgba(155,61,50,0.42); }
+
+#view-knowledge .k-back {
+      flex: 0 0 auto; white-space: nowrap;
+      padding: 6px 12px; border: 1px solid rgba(155,61,50,0.35);
+      border-radius: 2px; background: transparent; color: var(--seal);
+      font-family: inherit; font-size: 12px; letter-spacing: 0.06em; cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease;
+    }
+
+#view-knowledge .k-back:hover { background: rgba(155,61,50,0.07); border-color: var(--seal); }
+
+#view-knowledge .k-crumb {
+      flex: 0 1 auto; min-width: 0; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+      font-size: 11px; letter-spacing: 0.18em; color: var(--ink-light);
+    }
+
+#view-knowledge .k-doc { max-width: 760px; margin: 0 auto; padding: 26px clamp(16px, 4vw, 36px) 60px; }
+
+#view-knowledge .k-doc-intro {
+      margin: 0 0 26px; padding-bottom: 18px; border-bottom: 1px solid var(--line);
+      font-size: 12px; line-height: 1.9; color: var(--ink-light);
+    }
+
+#view-knowledge .k-chapter {
+      margin: 0 0 30px; padding: 0 0 26px;
+      border-bottom: 1px dashed var(--line);
+      scroll-margin-top: 64px;
+    }
+
+#view-knowledge .k-chapter:last-child { border-bottom: none; }
+
+#view-knowledge .k-ch-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+
+#view-knowledge .k-ch-no { font-size: 12px; color: var(--seal); letter-spacing: 0.12em; }
+
+#view-knowledge .k-ch-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0.06em; }
+
+#view-knowledge .k-ch-title::after {
+      content: ""; display: inline-block; width: 34px; height: 1px;
+      margin-left: 12px; vertical-align: middle; background: rgba(155,61,50,0.45);
+    }
+
+#view-knowledge .k-line { margin: 0 0 9px; font-size: 13px; line-height: 1.95; color: var(--ink); }
+
+#view-knowledge .k-label { font-weight: 600; color: var(--ink); }
+
+#view-knowledge .k-quote {
+      display: inline-block; padding: 1px 5px; margin: 0 2px;
+      border-radius: 2px; background: rgba(155,61,50,0.08); color: var(--seal);
+    }
+
+#view-knowledge .k-chapter.is-target .k-ch-title { color: var(--seal); }
+
+#view-knowledge .k-chapter.is-target {
+      background: rgba(155,61,50,0.035);
+      box-shadow: -12px 0 0 rgba(155,61,50,0.035), 12px 0 0 rgba(155,61,50,0.035);
+    }
+
+#view-knowledge .k-mask { display: none; }
+
+#view-knowledge .k-app.side-collapsed .k-side { width: 0; flex-basis: 0; padding: 0; border: none; overflow: hidden; }
+
+#view-knowledge .k-app.side-collapsed .k-side-head b, #view-knowledge .k-app.side-collapsed .k-side-head small, #view-knowledge .k-app.side-collapsed .k-side-body, #view-knowledge .k-app.side-collapsed .k-side-foot { display: none; }
+
+#view-knowledge .k-app.side-collapsed .k-side-head { padding: 0; border: none; }
+
+@media (max-width: 900px) {
+
+#view-knowledge .k-crumb { display: none; }
+
+    
+}
+
+@media (max-width: 620px) {
+
+#view-knowledge .k-app { display: flex; }
+
+#view-knowledge .k-side {
+        position: fixed; left: 0; top: 0; bottom: 0;
+        width: min(82vw, 290px); flex-basis: auto;
+        height: 100dvh; max-height: 100dvh;
+        transform: translateX(-103%);
+        transition: transform 280ms var(--ease);
+        box-shadow: 6px 0 24px rgba(43,43,43,0.12);
+      }
+
+#view-knowledge .k-app.side-open .k-side { transform: translateX(0); }
+
+#view-knowledge .k-app.side-open .k-mask {
+        display: block; position: fixed; inset: 0;
+        background: rgba(43,43,43,0.2); z-index: 4;
+      }
+
+#view-knowledge .k-app.side-collapsed .k-side {
+        width: min(82vw, 290px); padding: 20px 13px 18px;
+        height: 100dvh; max-height: 100dvh;
+        overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+      }
+
+#view-knowledge .k-app.side-collapsed .k-side-head b, #view-knowledge .k-app.side-collapsed .k-side-head small, #view-knowledge .k-app.side-collapsed .k-side-body, #view-knowledge .k-app.side-collapsed .k-side-foot { display: block; }
+
+#view-knowledge .k-app.side-collapsed .k-side-head { padding: 0 6px 13px; border-bottom: 1px solid var(--line); }
+
+#view-knowledge .k-main { width: 100%; }
+
+#view-knowledge .k-toolbar { padding: 10px 14px; }
+
+#view-knowledge .k-crumb { display: none; }
+
+#view-knowledge .k-chapter { scroll-margin-top: 56px; }
+
+    
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+#view-knowledge .k-app { scroll-behavior: auto; }
+
+#view-knowledge .k-side, #view-knowledge .k-group-panel, #view-knowledge .k-group-trigger, #view-knowledge .k-group-arrow, #view-knowledge .k-toc a, #view-knowledge .k-back, #view-knowledge .k-mini-btn, #view-knowledge .k-drawer-toggle { transition: none; }
+
+    
+}
+
+  
+
+#view-about {
+      --paper: #f7f3eb;
+      --ink: #2b2b2b;
+      --ink-light: #6f6a60;
+      --seal: #9b3d32;
+      --line: rgba(111, 106, 96, 0.24);
+      --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+
+#view-about * { box-sizing: border-box; }
+
+#view-about, #view-about { height: 100%; margin: 0; overflow: hidden; }
+
+#view-about {
+      font-family: "Songti SC", "STSong", "SimSun", serif;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+#view-about .a-app {
+      height: 100%;
+      display: flex;
+      align-items: flex-start;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+#view-about .a-side {
+      position: sticky;
+      top: 0;
+      align-self: flex-start;
+      flex: 0 0 226px;
+      width: 226px;
+      height: 100%;
+      max-height: 100%;
+      padding: 20px 13px 18px;
+      border-right: 1px solid var(--line);
+      background: rgba(246, 241, 231, 0.92);
+      z-index: 5;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(155, 61, 50, 0.34) transparent;
+      transition: width 260ms var(--ease), flex-basis 260ms var(--ease), padding 260ms var(--ease);
+    }
+
+#view-about .a-side::-webkit-scrollbar { width: 6px; }
+
+#view-about .a-side::-webkit-scrollbar-track { background: transparent; }
+
+#view-about .a-side::-webkit-scrollbar-thumb { background: rgba(155, 61, 50, 0.28); border-radius: 3px; }
+
+#view-about .a-side::-webkit-scrollbar-thumb:hover { background: rgba(155, 61, 50, 0.46); }
+
+#view-about .a-side-head { padding: 0 6px 13px; border-bottom: 1px solid var(--line); }
+
+#view-about .a-side-head b { display: block; font-size: 16px; letter-spacing: 0.1em; font-weight: 600; }
+
+#view-about .a-side-head small {
+      display: block; margin-top: 5px; font-size: 10px;
+      letter-spacing: 0.22em; color: var(--ink-light);
+    }
+
+#view-about .a-side-body { margin-top: 14px; }
+
+#view-about .a-group { margin: 0 0 10px; }
+
+#view-about .a-group-trigger {
+      position: relative; isolation: isolate; overflow: hidden;
+      display: flex; align-items: center; justify-content: space-between;
+      width: 100%; min-height: 32px; padding: 6px 26px 7px 10px;
+      background: rgba(245, 239, 224, 0.5);
+      border: 1px solid rgba(43, 43, 43, 0.26);
+      border-radius: 3px;
+      color: var(--ink); font-family: inherit; font-size: 13px;
+      letter-spacing: 0.08em; text-align: left; cursor: pointer; outline: none;
+      transition: border-color 220ms ease, box-shadow 260ms ease;
+    }
+
+#view-about .a-group-trigger::before {
+      content: ''; position: absolute; z-index: -1; left: 50%; top: 50%;
+      width: 220%; height: 340%; border-radius: 50%;
+      background: radial-gradient(circle, rgba(43,43,43,0.16) 0%, rgba(43,43,43,0.08) 38%, rgba(43,43,43,0) 72%);
+      opacity: 0; transform: translate(-50%, -50%) scale(0.45);
+      transition: opacity 320ms ease, transform 480ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      pointer-events: none;
+    }
+
+#view-about .a-group-trigger:hover::before, #view-about .a-group.is-open .a-group-trigger::before {
+      opacity: 1; transform: translate(-50%, -50%) scale(1);
+    }
+
+#view-about .a-group-trigger:hover, #view-about .a-group.is-open .a-group-trigger {
+      border-color: rgba(155, 61, 50, 0.45); box-shadow: 0 1px 8px rgba(43,43,43,0.08);
+    }
+
+#view-about .a-toc-group { position: relative; z-index: 1; white-space: nowrap; }
+
+#view-about .a-group-arrow {
+      position: absolute; z-index: 1; right: 10px; top: 50%;
+      width: 7px; height: 7px; margin-top: -5px;
+      border-right: 1px solid var(--ink-light); border-bottom: 1px solid var(--ink-light);
+      transform: rotate(45deg);
+      transition: transform 340ms cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 220ms ease;
+    }
+
+#view-about .a-group.is-open .a-group-arrow { margin-top: -2px; border-color: var(--seal); transform: rotate(225deg); }
+
+#view-about .a-group-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 300ms var(--ease), opacity 220ms ease;
+    }
+
+#view-about .a-group.is-open .a-group-panel { grid-template-rows: 1fr; opacity: 1; }
+
+#view-about .a-group-panel > ul { overflow: hidden; min-height: 0; list-style: none; margin: 0; padding: 0; }
+
+#view-about .a-toc { list-style: none; margin: 0; padding: 4px 0 0; }
+
+#view-about .a-toc li { margin: 2px 0; }
+
+#view-about .a-toc a {
+      display: block; padding: 7px 9px 7px 12px;
+      border-left: 2px solid transparent; border-radius: 2px;
+      color: var(--ink-light); font-size: 12px; line-height: 1.5;
+      text-decoration: none; white-space: nowrap;
+      transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+    }
+
+#view-about .a-toc a:hover, #view-about .a-toc a.is-active {
+      color: var(--seal); background: rgba(155, 61, 50, 0.06); border-left-color: var(--seal);
+    }
+
+#view-about .a-side-foot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+#view-about .a-mini-btn {
+      display: block; width: 100%; padding: 7px 4px;
+      border: 1px solid var(--line); border-radius: 2px;
+      background: transparent; color: var(--ink-light);
+      font-family: inherit; font-size: 11px; letter-spacing: 0.12em;
+      white-space: nowrap; cursor: pointer;
+      transition: color 160ms ease, border-color 160ms ease;
+    }
+
+#view-about .a-mini-btn:hover { color: var(--seal); border-color: rgba(155, 61, 50, 0.42); }
+
+#view-about .a-main { flex: 1 1 auto; min-width: 0; }
+
+#view-about .a-toolbar {
+      position: sticky; top: 0; z-index: 4;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 12px clamp(16px, 4vw, 36px);
+      border-bottom: 1px solid var(--line);
+      background: rgba(247, 243, 235, 0.94);
+      backdrop-filter: blur(4px);
+    }
+
+#view-about .a-tool-left { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; min-width: 0; }
+
+#view-about .a-drawer-toggle {
+      flex: 0 0 auto; white-space: nowrap;
+      padding: 6px 10px; border: 1px solid var(--line); border-radius: 2px;
+      background: transparent; color: var(--ink-light);
+      font-family: inherit; font-size: 12px; letter-spacing: 0.08em; cursor: pointer;
+      transition: color 160ms ease, border-color 160ms ease;
+    }
+
+#view-about .a-drawer-toggle:hover { color: var(--seal); border-color: rgba(155, 61, 50, 0.42); }
+
+#view-about .a-back {
+      flex: 0 0 auto; white-space: nowrap;
+      padding: 6px 12px; border: 1px solid rgba(155, 61, 50, 0.35);
+      border-radius: 2px; background: transparent; color: var(--seal);
+      font-family: inherit; font-size: 12px; letter-spacing: 0.06em; cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease;
+    }
+
+#view-about .a-back:hover { background: rgba(155, 61, 50, 0.07); border-color: var(--seal); }
+
+#view-about .a-crumb {
+      flex: 0 1 auto; min-width: 0; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+      font-size: 11px; letter-spacing: 0.18em; color: var(--ink-light);
+    }
+
+#view-about .a-doc { max-width: 760px; margin: 0 auto; padding: 26px clamp(16px, 4vw, 36px) 60px; }
+
+#view-about .a-doc-intro {
+      margin: 0 0 26px; padding-bottom: 18px; border-bottom: 1px solid var(--line);
+      font-size: 12px; line-height: 1.9; color: var(--ink-light);
+    }
+
+#view-about .a-chapter {
+      margin: 0 0 30px; padding: 0 0 26px;
+      border-bottom: 1px dashed var(--line);
+      scroll-margin-top: 64px;
+    }
+
+#view-about .a-chapter:last-child { border-bottom: none; }
+
+#view-about .a-ch-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+
+#view-about .a-ch-title { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0.06em; }
+
+#view-about .a-ch-title::after {
+      content: ""; display: inline-block; width: 34px; height: 1px;
+      margin-left: 12px; vertical-align: middle; background: rgba(155, 61, 50, 0.45);
+    }
+
+#view-about .a-line { margin: 0 0 9px; font-size: 13px; line-height: 1.95; color: var(--ink); }
+
+#view-about .a-label { font-weight: 600; color: var(--ink); }
+
+#view-about .a-quote {
+      display: inline-block; padding: 1px 5px; margin: 0 2px;
+      border-radius: 2px; background: rgba(155, 61, 50, 0.08); color: var(--seal);
+    }
+
+#view-about .a-feature-list { margin: 0; padding: 0; list-style: none; }
+
+#view-about .a-feature-list li {
+      position: relative; margin: 0 0 7px; padding-left: 14px;
+      font-size: 13px; line-height: 1.9;
+    }
+
+#view-about .a-feature-list li::before {
+      content: "·"; position: absolute; left: 2px; color: var(--seal);
+    }
+
+#view-about .a-step { margin: 0 0 12px; font-size: 13px; line-height: 1.95; }
+
+#view-about .a-step-no {
+      display: inline-block; min-width: 26px; font-weight: 600; color: var(--seal);
+    }
+
+#view-about .a-example-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px; margin: 16px 0;
+    }
+
+#view-about .a-example {
+      padding: 14px 16px; border: 1px solid var(--line); border-radius: 3px;
+      background: rgba(255, 253, 248, 0.62);
+    }
+
+#view-about .a-example-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin-bottom: 8px;
+    }
+
+#view-about .a-example-title { font-size: 14px; font-weight: 600; }
+
+#view-about .a-badge {
+      padding: 2px 8px; border: 1px solid rgba(155, 61, 50, 0.4);
+      border-radius: 2px; color: var(--seal); font-size: 11px; white-space: nowrap;
+    }
+
+#view-about .a-verse { margin: 0; font-size: 12px; line-height: 1.9; color: var(--ink-light); }
+
+#view-about .a-encourage {
+      margin: 18px 0 0; padding: 12px 16px;
+      border-left: 2px solid var(--seal); background: rgba(155, 61, 50, 0.05);
+      font-size: 13px; line-height: 2; color: var(--ink);
+    }
+
+#view-about .a-chapter.is-target .a-ch-title { color: var(--seal); }
+
+#view-about .a-chapter.is-target {
+      background: rgba(155, 61, 50, 0.035);
+      box-shadow: -12px 0 0 rgba(155, 61, 50, 0.035), 12px 0 0 rgba(155, 61, 50, 0.035);
+    }
+
+#view-about .a-sub {
+      margin: 0 0 22px; padding: 0 0 16px;
+      border-bottom: 1px dotted var(--line);
+      scroll-margin-top: 64px;
+    }
+
+#view-about .a-sub:last-child { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+
+#view-about .a-sub-title {
+      margin: 0 0 8px; font-size: 15px; font-weight: 600;
+      letter-spacing: 0.06em; color: var(--seal);
+    }
+
+#view-about .a-sub.is-target .a-sub-title { text-decoration: underline; text-underline-offset: 4px; }
+
+#view-about .a-mask { display: none; }
+
+#view-about .a-app.side-collapsed .a-side { width: 0; flex-basis: 0; padding: 0; border: none; overflow: hidden; }
+
+#view-about .a-app.side-collapsed .a-side-head b, #view-about .a-app.side-collapsed .a-side-head small, #view-about .a-app.side-collapsed .a-side-body, #view-about .a-app.side-collapsed .a-side-foot { display: none; }
+
+#view-about .a-app.side-collapsed .a-side-head { padding: 0; border: none; }
+
+@media (max-width: 900px) {
+
+#view-about .a-crumb { display: none; }
+
+    
+}
+
+@media (max-width: 620px) {
+
+#view-about .a-app { display: flex; }
+
+#view-about .a-side {
+        position: fixed; left: 0; top: 0; bottom: 0;
+        width: min(82vw, 290px); flex-basis: auto;
+        height: 100dvh; max-height: 100dvh;
+        transform: translateX(-103%);
+        transition: transform 280ms var(--ease);
+        box-shadow: 6px 0 24px rgba(43, 43, 43, 0.12);
+      }
+
+#view-about .a-app.side-open .a-side { transform: translateX(0); }
+
+#view-about .a-app.side-open .a-mask {
+        display: block; position: fixed; inset: 0;
+        background: rgba(43, 43, 43, 0.2); z-index: 4;
+      }
+
+#view-about .a-app.side-collapsed .a-side {
+        width: min(82vw, 290px); padding: 20px 13px 18px;
+        height: 100dvh; max-height: 100dvh;
+        overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+      }
+
+#view-about .a-app.side-collapsed .a-side-head b, #view-about .a-app.side-collapsed .a-side-head small, #view-about .a-app.side-collapsed .a-side-body, #view-about .a-app.side-collapsed .a-side-foot { display: block; }
+
+#view-about .a-app.side-collapsed .a-side-head { padding: 0 6px 13px; border-bottom: 1px solid var(--line); }
+
+#view-about .a-main { width: 100%; }
+
+#view-about .a-toolbar { padding: 10px 14px; }
+
+#view-about .a-crumb { display: none; }
+
+#view-about .a-example-grid { grid-template-columns: 1fr; }
+
+#view-about .a-chapter, #view-about .a-sub { scroll-margin-top: 56px; }
+
+    
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+#view-about .a-app { scroll-behavior: auto; }
+
+#view-about .a-side, #view-about .a-group-panel, #view-about .a-group-trigger, #view-about .a-group-arrow, #view-about .a-toc a, #view-about .a-back, #view-about .a-mini-btn, #view-about .a-drawer-toggle { transition: none; }
+
+    
+}
+
+  
+
+    /* ===== 检测页顶部布局覆盖（须在作用域样式之后） ===== */
+    #view-detect .app-shell { padding-top: 24px; }
+    #view-detect .app-shell > .back-to-menu {
+      position: static; top: auto; left: auto; right: auto; bottom: auto;
+      align-self: flex-start; width: max-content;
+      margin: 0 0 12px 0;
+      z-index: auto;
+    }
+</style>
+</head>
+<body>
+
+  <!-- 山水分层舞台：尺寸一致，绝对定位叠放 -->
+  <div class="scene" id="scene" aria-hidden="true">
+    <div class="parallax-layer" data-depth="0">
+      <img class="layer-img layer-base" src="assets/img/bg.png" alt="">
+    </div>
+    <div class="parallax-layer" data-depth="0.16">
+      <img class="layer-img layer-far" src="assets/img/far-peak-river.png" alt="">
+    </div>
+    <div class="cloud-band cloud-a"></div>
+    <div class="parallax-layer" data-depth="0.34">
+      <img class="layer-img layer-boat" src="assets/img/boat.png" alt="">
+    </div>
+    <div class="parallax-layer" data-depth="0.78">
+      <img class="layer-img layer-right" src="assets/img/right-peak.png" alt="">
+    </div>
+    <div class="parallax-layer" data-depth="0.92">
+      <img class="layer-img layer-left" src="assets/img/left-peak.png" alt="">
+    </div>
+    <div class="cloud-band cloud-b"></div>
+  </div>
+
+  <!-- 毛玻璃面板：嵌入原有系统 -->
+  <div class="glass-wrap">
+    <div class="glass-panel" id="glass-panel">
+      <i class="panel-corner pc-tl"></i>
+      <i class="panel-corner pc-tr"></i>
+      <i class="panel-corner pc-bl"></i>
+      <i class="panel-corner pc-br"></i>
+
+    <section class="view-page" id="view-menu" data-page="menu" aria-label="主菜单">
+      <div class="view-scroll">
+  <div class="m-wrap">
+    <header class="m-head">
+      <div class="m-seal" aria-hidden="true">韵</div>
+      <h1>韵镜诗词</h1>
+      <p>以格律为尺 · 作客观检测</p>
+    </header>
+
+    <nav class="m-grid" aria-label="主菜单">
+      <button type="button" class="m-card" data-page="detect">
+        <span class="m-no">壹</span>
+        <span class="m-card-title">格律完整度检测系统</span>
+        <span class="m-card-desc">逐字标注平仄，检测粘对、孤平、三平调与对仗，给出客观的格律完整度。</span>
+        <span class="m-go">进入 →</span>
+      </button>
+      <button type="button" class="m-card" data-page="knowledge">
+        <span class="m-no">贰</span>
+        <span class="m-card-title">诗词知识科普</span>
+        <span class="m-card-desc">粘对、孤平、三平调、拗救、对仗等格律知识，按章节系统阅读。</span>
+        <span class="m-go">展卷 →</span>
+      </button>
+      <button type="button" class="m-card" data-page="about">
+        <span class="m-no">叁</span>
+        <span class="m-card-title">关于韵镜</span>
+        <span class="m-card-desc">系统初衷、功能全览、操作指南，以及如何看待格律完整度与文学性的关系。</span>
+        <span class="m-go">阅览 →</span>
+      </button>
+    </nav>
+
+  </div>
+
+  
+  
+</div>
+    </section>
+    <section class="view-page" id="view-detect" data-page="detect" aria-label="格律完整度检测系统" hidden>
+      <div class="view-scroll">
+  <!-- 淡墨晕染背景层 -->
+  
+  
+  
+
+  <div class="app-shell">
+    <button type="button" class="back-to-menu" id="back-to-menu">← 返回主菜单</button>
+
+    <!-- 主界面视图 -->
+    <main id="view-main" class="view view-main">
+      <header class="site-header">
+        <h1 class="site-title">诗词格律检测与修改</h1>
+        <p class="site-subtitle">以格律为尺，以神韵为魂</p>
+      </header>
+
+      <section class="input-section">
+        <!-- 诗体大类：顶层三选一，二级由 app.js 按大类动态重建，三级（五言/七言）由用户手选 -->
+        <div class="form-row">
+          <label for="track-group" class="field-label">类别</label>
+          <select id="track-group" class="form-select">
+            <option value="jintai" selected>近体诗</option>
+            <option value="guti">古体诗</option>
+            <option value="ci">词</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="poem-form" class="field-label">体裁</label>
+          <select id="poem-form" class="form-select">
+            <option value="__auto__" selected>系统自动识别（推荐）</option>
+            <option value="jueju">绝句</option>
+            <option value="lvshi">律诗</option>
+          </select>
+        </div>
+        <div class="form-row" id="subtype-row">
+          <label for="subtype-select" class="field-label">句式</label>
+          <select id="subtype-select" class="form-select form-select-pattern">
+            <option value="__auto__" selected>系统自动识别（推荐）</option>
+            <option value="wu">五言</option>
+            <option value="qi">七言</option>
+          </select>
+        </div>
+        <div class="form-row rhyme-row">
+          <label for="rhyme-select" class="field-label">韵谱</label>
+          <select id="rhyme-select" class="form-select">
+            <option value="xinyun" selected>中华新韵（推荐）</option>
+            <option value="pingshui">平水韵</option>
+          </select>
+        </div>
+        <div class="form-row pattern-row">
+          <label for="pattern-select" class="field-label">格律谱</label>
+          <select id="pattern-select" class="form-select form-select-pattern"></select>
+        </div>
+        <div class="form-row title-row">
+          <label for="poem-title" class="field-label">诗题（选填）</label>
+          <input id="poem-title" class="poem-title-input" type="text"
+            placeholder="如：静夜思" autocomplete="off">
+        </div>
+        <textarea id="poem-input" class="poem-input" rows="4"
+          placeholder="文章本天成，妙手偶得之。（只填诗句，不必填诗题）"></textarea>
+        <div class="action-row">
+          <button id="submit-btn" class="ink-button" type="button">鉴定</button>
+          <span class="hint-text">多句请换行或用标点分隔</span>
+        </div>
+      </section>
+
+      <section class="decor-section">
+        <p id="decor-verse" class="decor-verse"></p>
+      </section>
+
+      <section class="result-section">
+        <div id="result-scroll" class="result-scroll">
+          <div id="result-content" class="result-content">
+            <p class="result-placeholder">检测结果将在此显示，内容较长时可滚动查看。</p>
+          </div>
+          <section id="soul-appreciation" class="soul-appreciation" aria-live="polite"></section>
+        </div>
+      </section>
+    </main>
+
+    <!-- 修改页视图（同页切换） -->
+    <section id="view-edit" class="view view-edit" hidden>
+      <header class="site-header edit-header">
+        <h1 class="site-title">修改诗句</h1>
+        <p id="edit-line-no" class="site-subtitle"></p>
+      </header>
+
+      <section class="edit-poem-section">
+        <div id="edit-poem" class="annotated-poem"></div>
+        <p id="drag-hint" class="drag-hint">长按诗句中的字可拖动换位（仅单字模式）；拖到目标字的左/右侧松开即可</p>
+      </section>
+
+      <section class="edit-analysis-section">
+        <p id="edit-expected" class="edit-expected"></p>
+        <p id="edit-current" class="edit-current"></p>
+        <p id="edit-analysis-note" class="az-poly-note"></p>
+      </section>
+
+      <section class="edit-candidate-section">
+        <section id="reading-switch" class="reading-switch" hidden aria-live="polite">
+          <div class="reading-switch-head">
+            <span id="reading-switch-label" class="reading-switch-label"></span>
+            <button id="reading-reset" class="reading-reset" type="button" hidden>恢复默认</button>
+          </div>
+          <div class="reading-switch-buttons" role="group" aria-label="多音字读音指定">
+            <button type="button" class="reading-btn" data-reading="平">按平声读</button>
+            <button type="button" class="reading-btn" data-reading="仄">按仄声读</button>
+          </div>
+          <div id="rhyme-group-switch" class="rhyme-group-switch" hidden>
+            <span id="rhyme-group-label" class="rhyme-group-label"></span>
+            <div id="rhyme-group-buttons" class="rhyme-group-buttons" role="group" aria-label="韵部指定"></div>
+          </div>
+          <p id="reading-switch-tip" class="reading-switch-tip"></p>
+        </section>
+        <section id="custom-analysis" class="custom-analysis" aria-live="polite">
+          <p id="custom-status" class="custom-status">先在上方诗句中选中一个字，再在此输入想改的字。</p>
+          <div class="custom-input-row">
+            <label class="custom-input-label" for="custom-char">改为</label>
+            <input id="custom-char" class="custom-char" type="text" maxlength="1"
+                   placeholder="字" autocomplete="off" disabled>
+            <button id="custom-apply" class="custom-apply" type="button" disabled>确认替换</button>
+            <span id="custom-tip" class="custom-tip"></span>
+          </div>
+          <div id="custom-result" class="custom-result"></div>
+        </section>
+        <div id="mode-switch" class="mode-switch" role="group" aria-label="修改粒度">
+          <button type="button" class="mode-btn is-active" data-mode="char">单字</button>
+          <button type="button" class="mode-btn" data-mode="word">词组</button>
+        </div>
+        <p id="candidate-hint" class="candidate-hint">点击上方诗句中的某个字，查看同义候选字（合律者在前）。</p>
+        <div id="candidate-list" class="candidate-list"></div>
+      </section>
+
+      <div class="edit-action-row">
+        <button id="back-btn" class="ink-button" type="button">返回主界面</button>
+      </div>
+    </section>
+  </div>
+
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  <!-- 字表扩展：必须在各词库合并层之后、评分与规则模块之前加载 -->
+  
+  
+  
+  
+  
+  
+  <!-- 词轨三份数据：必须在 engine.js 之前加载，供词轨判定使用（与诗轨字表隔离） -->
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+
+  <!-- 嵌入桥接脚本：menu / detect / knowledge 三页共用，独立打开时零副作用 -->
+  
+  
+</div>
+    </section>
+    <section class="view-page" id="view-knowledge" data-page="knowledge" aria-label="诗词知识科普" hidden>
+
+  <div class="k-app" id="k-app">
+    <div class="k-mask" id="k-mask" aria-hidden="true"></div>
+
+    <aside class="k-side" aria-label="科普目录">
+      <div class="k-side-head"><b>诗词知识科普</b><small>格律知识库</small></div>
+      <nav class="k-side-body" id="k-side-body">
+        <div class="k-group" data-group="basic">
+          <button type="button" class="k-group-trigger" aria-expanded="false">
+            <span class="k-toc-group">基础概念</span><span class="k-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="k-group-panel">
+            <ul class="k-toc">
+              <li><a href="#yisanwu" data-anchor="yisanwu">一三五不论</a></li>
+              <li><a href="#niandui" data-anchor="niandui">粘对（失对 / 失粘）</a></li>
+              <li><a href="#guping" data-anchor="guping">孤平</a></li>
+              <li><a href="#sanping" data-anchor="sanping">三平调</a></li>
+              <li><a href="#aojiu" data-anchor="aojiu">拗救</a></li>
+              <li><a href="#duizhang" data-anchor="duizhang">对仗</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="k-group" data-group="rhyme">
+          <button type="button" class="k-group-trigger" aria-expanded="false">
+            <span class="k-toc-group">押韵专题</span><span class="k-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="k-group-panel">
+            <ul class="k-toc">
+              <li><a href="#rhyme-xinyun" data-anchor="rhyme-xinyun">押韵·中华新韵</a></li>
+              <li><a href="#rhyme-pingshui" data-anchor="rhyme-pingshui">押韵·平水韵</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="k-group" data-group="poetic-fault">
+          <button type="button" class="k-group-trigger" aria-expanded="false">
+            <span class="k-toc-group">诗病专题</span><span class="k-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="k-group-panel">
+            <ul class="k-toc">
+              <li><a href="#bing-sanyewei" data-anchor="bing-sanyewei">三仄尾</a></li>
+              <li><a href="#bing-chongzi" data-anchor="bing-chongzi">重字</a></li>
+              <li><a href="#bing-zhuangyun" data-anchor="bing-zhuangyun">撞韵</a></li>
+              <li><a href="#bing-lianyun" data-anchor="bing-lianyun">连韵</a></li>
+              <li><a href="#bing-jiyun" data-anchor="bing-jiyun">挤韵</a></li>
+              <li><a href="#bing-hezhang" data-anchor="bing-hezhang">合掌</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="k-group" data-group="advanced">
+          <button type="button" class="k-group-trigger" aria-expanded="false">
+            <span class="k-toc-group">进阶专题</span><span class="k-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="k-group-panel">
+            <ul class="k-toc">
+              <li><a href="#teao" data-anchor="teao">特拗（鲤鱼翻波）</a></li>
+              <li><a href="#duoyin" data-anchor="duoyin">多音字读音集合</a></li>
+              <li><a href="#rusheng" data-anchor="rusheng">入声与平水韵</a></li>
+              <li><a href="#duizhang-boundary" data-anchor="duizhang-boundary">对仗的判定边界</a></li>
+              <li><a href="#mingjia" data-anchor="mingjia">名家用拗案例</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="k-group" data-group="guti">
+          <button type="button" class="k-group-trigger" aria-expanded="false">
+            <span class="k-toc-group">古体诗专题</span><span class="k-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="k-group-panel">
+            <ul class="k-toc">
+              <li><a href="#gu-kuansong" data-anchor="gu-kuansong">古体诗宽松口径</a></li>
+              <li><a href="#gu-yayun" data-anchor="gu-yayun">古体押韵规则</a></li>
+              <li><a href="#gu-linyun" data-anchor="gu-linyun">邻韵通押与平水韵系</a></li>
+              <li><a href="#gu-qiyan" data-anchor="gu-qiyan">古体齐言与杂言</a></li>
+              <li><a href="#gu-shibing" data-anchor="gu-shibing">古体通用诗病口径</a></li>
+              <li><a href="#weipanding" data-anchor="weipanding">未判定不减格律完整度</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="k-group" data-group="ci">
+          <button type="button" class="k-group-trigger" aria-expanded="false">
+            <span class="k-toc-group">词学专题</span><span class="k-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="k-group-panel">
+            <ul class="k-toc">
+              <li><a href="#ci-cipai" data-anchor="ci-cipai">词牌与词谱</a></li>
+              <li><a href="#ci-cilin" data-anchor="ci-cilin">词林正韵十九部</a></li>
+              <li><a href="#ci-biaoji" data-anchor="ci-biaoji">词谱标记读法</a></li>
+              <li><a href="#ci-lingzi" data-anchor="ci-lingzi">词牌领字说明</a></li>
+              <li><a href="#ci-duoyin" data-anchor="ci-duoyin">词林多音字判定</a></li>
+              <li><a href="#ci-yayun" data-anchor="ci-yayun">词体押韵分段</a></li>
+              <li><a href="#ci-duizhang" data-anchor="ci-duizhang">词体无硬性对仗</a></li>
+              <li><a href="#ci-pingze" data-anchor="ci-pingze">词牌平仄合谱</a></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+      <div class="k-side-foot">
+        <button type="button" class="k-mini-btn" id="k-back-menu">← 返回主菜单</button>
+      </div>
+    </aside>
+
+    <main class="k-main" id="k-main">
+      <div class="k-toolbar">
+        <div class="k-tool-left">
+          <button type="button" class="k-drawer-toggle" id="k-drawer-toggle">☰ 目录</button>
+          <button type="button" class="k-back" id="k-back-detect">← 返回主菜单</button>
+        </div>
+        <span class="k-crumb">韵镜诗词 · 格律知识库</span>
+      </div>
+
+      <article class="k-doc">
+        <p class="k-doc-intro">本章收录近体诗格律的核心概念，并补齐古体诗宽松口径与词学专题。检测页的悬浮小科普只给一句话简述，这里按章节给出完整解释与判定边界。系统检测口径以当前所选轨道与韵谱为准。</p>
+
+        <section class="k-chapter" id="yisanwu">
+          <div class="k-ch-head"><span class="k-ch-no">壹</span><h2 class="k-ch-title">一三五不论</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>五言的第 1、3 字，七言的第 1、3、5 字，平仄要求较松，用了别的声调通常仍算合律，俗称「一三五不论」。</p>
+          <p class="k-line"><span class="k-label">边界：</span>押韵的末字永远要严格合谱；若放宽之后整句只剩一个平声（孤平），照样判错。二四六的位置则必须分明。</p>
+          <p class="k-line"><span class="k-label">系统：</span>这些位置在检测页标灰并单列，只作提示、不减格律完整度，也不会计入「平仄出入」的违规条数。</p>
+        </section>
+
+        <section class="k-chapter" id="niandui">
+          <div class="k-ch-head"><span class="k-ch-no">贰</span><h2 class="k-ch-title">粘对（失对 / 失粘）</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>粘对管的是句与句之间的呼应。同一联的上下两句要「对」——第二字等关键位一平一仄；联与联之间要「粘」——上联下句与下联上句关键位同平仄。</p>
+          <p class="k-line"><span class="k-label">失对：</span>同联上下句的关键位完全一样，两句节奏重复，每联减 3%。</p>
+          <p class="k-line"><span class="k-label">失粘：</span>上联下句与下联上句的关键位不同，读起来有断裂感，每处减 3%。</p>
+          <p class="k-line"><span class="k-label">边界：</span>绝句只有两联，只检查「对」；律诗四联，「对」与「粘」都要查。</p>
+        </section>
+
+        <section class="k-chapter" id="guping">
+          <div class="k-ch-head"><span class="k-ch-no">叁</span><h2 class="k-ch-title">孤平</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>押平声韵的句子里，除末尾押韵字之外只剩一个平声，声调失去平衡，读来发闷，称为孤平。</p>
+          <p class="k-line"><span class="k-label">例外：</span>五言<span class="k-quote">仄仄仄平平</span>不算孤平，因为倒数第二字是平声，并不孤。</p>
+          <p class="k-line"><span class="k-label">系统：</span>按当前所选韵谱逐字检查，发现一处减 5%；多音字按常用读音判定，可在修改页手动指定。</p>
+        </section>
+
+        <section class="k-chapter" id="sanping">
+          <div class="k-ch-head"><span class="k-ch-no">肆</span><h2 class="k-ch-title">三平调</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>句末连着三个平声字（如<span class="k-quote">平平平</span>），一路平下去收不住，叫三平调。</p>
+          <p class="k-line"><span class="k-label">边界：</span>古体诗可以这样写；近体诗（绝句、律诗）要避开。它是近体诗与古体诗在声律上的分界之一。</p>
+          <p class="k-line"><span class="k-label">系统：</span>发现一处减 5%，与孤平同属「平仄违规」完整度扣减明细。</p>
+        </section>
+
+        <section class="k-chapter" id="aojiu">
+          <div class="k-ch-head"><span class="k-ch-no">伍</span><h2 class="k-ch-title">拗救</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>某字不合平仄谱叫「拗」，同句或对句用另一个字把它补回来叫「救」。拗而能救，仍属允许的律句。</p>
+          <p class="k-line"><span class="k-label">常见：</span>五言<span class="k-quote">平平仄平仄</span>是允许的特殊律句，也称「鲤鱼翻波」。</p>
+          <p class="k-line"><span class="k-label">系统：</span>按宽松口径只提示、不减格律完整度，不引入主观的「拗而未救」判定。</p>
+        </section>
+
+        <section class="k-chapter" id="duizhang">
+          <div class="k-ch-head"><span class="k-ch-no">陆</span><h2 class="k-ch-title">对仗</h2></div>
+          <p class="k-line"><span class="k-label">要求：</span>律诗的颔联、颈联要求词性、平仄两两相对；绝句不要求对仗，直接给满 20%。</p>
+          <p class="k-line"><span class="k-label">范围：</span>系统只做浅层判断——逐位平仄是否相反、有没有重字，不评判词性对得是否工稳。</p>
+          <p class="k-line"><span class="k-label">扣除完整度：</span>对仗不工每联减 8%，明显不对仗每联减 10%；绝句不参与此项扣减。</p>
+        </section>
+
+        <section class="k-chapter" id="rhyme-xinyun">
+          <div class="k-ch-head"><span class="k-ch-no">柒</span><h2 class="k-ch-title">押韵·中华新韵</h2></div>
+          <p class="k-line"><span class="k-label">十四韵部：</span>一麻、二波、三皆、四开、五微、六豪、七尤、八寒、九文、十唐、十一庚、十二齐、十三支、十四姑。只有同部才算押韵，拼音尾韵接近但不同部仍算串韵。</p>
+          <p class="k-line"><span class="k-label">判定：</span>按官方十四韵部字表逐字查部，不用拼音韵母近似；先看韵脚是否为平声，再比对是否同部。缺韵脚、仄声收、串韵每处减 10%。</p>
+          <p class="k-line"><span class="k-label">多音字：</span>部分字跨韵部（如「茄」可归一麻或三皆），默认取常用韵部；可在修改页手动指定，指定后全站统一按此判定。</p>
+          <p class="k-line"><span class="k-label">查无此字：</span>字表里没有的韵脚字判「未判定」，不猜韵部、不减格律完整度，宁可少判也不误判。</p>
+        </section>
+
+        <section class="k-chapter" id="rhyme-pingshui">
+          <div class="k-ch-head"><span class="k-ch-no">捌</span><h2 class="k-ch-title">押韵·平水韵</h2></div>
+          <p class="k-line"><span class="k-label">一百零六部：</span>平声 30 部（上平、下平各 15）、上声 29 部、去声 30 部、入声 17 部。近体诗押平声韵，通常只在平声 30 部里选一部一押到底。</p>
+          <p class="k-line"><span class="k-label">入声：</span>入声字一律归仄，不能作平声韵脚；带「入声」字样的韵部名（如「入声六月」「入声一屋」）便于逐字核对。押入声韵的古体诗不在近体格律范围内。</p>
+          <p class="k-line"><span class="k-label">判定：</span>按 8232 字平水韵表逐字查部，跨读音字按「常用读音 + 手动覆盖」选定韵部；缺韵脚、仄声收、串韵每处减 10%。</p>
+          <p class="k-line"><span class="k-label">查无此字：</span>与中华新韵同口径，字表里没有的韵脚字判「未判定」，不猜韵部、不减格律完整度。</p>
+        </section>
+
+        <section class="k-chapter" id="bing-sanyewei">
+          <div class="k-ch-head"><span class="k-ch-no">玖</span><h2 class="k-ch-title">三仄尾</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>一句诗的末尾三个字都是仄声，收尾太重、缺少平声的余韵，称为三仄尾。它在近体诗里属于常见诗病，但不如三平调那样被严格视为大忌。</p>
+          <p class="k-line"><span class="k-label">系统口径：</span>逐字查当前韵谱的平仄表，句末三字全部为仄才判违规；其中若有查不到的未定字，则只标「可能判定」或「未判定」，不臆测、不减格律完整度。紧邻叠字与本项无关。</p>
+          <p class="k-line"><span class="k-label">例子：</span>「孤帆远影碧山<span class="k-quote">尽</span>」若末三字皆仄，即犯三仄尾；可把倒数第二字换成平声字化解。</p>
+          <p class="k-line"><span class="k-label">扣除完整度：</span>每句减 3%，计入「平仄与格律」维度；未定字导致的疑似情形只提示、不减格律完整度。</p>
+        </section>
+
+        <section class="k-chapter" id="bing-chongzi">
+          <div class="k-ch-head"><span class="k-ch-no">拾</span><h2 class="k-ch-title">重字</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>同一字在全诗里无意义地重复出现。近体诗篇幅短，重复的字会显得词穷；但有意使用叠字（如「寻寻觅觅」）是修辞，不算诗病。</p>
+          <p class="k-line"><span class="k-label">系统口径：</span>扫描全篇同字，出现两次及以上即计一处重复；紧邻的叠字单列说明、不减格律完整度；同一字又用作韵脚（重韵）会额外标出。</p>
+          <p class="k-line"><span class="k-label">例子：</span>「<span class="k-quote">山</span>色空蒙<span class="k-quote">山</span>影里」中的两个「山」分处不同位置，即判重字。</p>
+          <p class="k-line"><span class="k-label">扣除完整度：</span>每处减 2%，计入「平仄与格律」维度；紧邻叠字不减格律完整度。</p>
+        </section>
+
+        <section class="k-chapter" id="bing-zhuangyun">
+          <div class="k-ch-head"><span class="k-ch-no">拾壹</span><h2 class="k-ch-title">撞韵</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>不押韵的白脚句，末字却与韵脚落在同一个韵系里。因为平仄相反，读起来像押了又没押，声气粘滞，故称撞韵。</p>
+          <p class="k-line"><span class="k-label">挤韵与撞韵的区别：</span>撞韵看的是<b>白脚末字</b>与韵脚同韵系；挤韵看的是<b>句中非韵脚位置</b>堆了同韵系的字。一个盯句尾，一个盯句中。</p>
+          <p class="k-line"><span class="k-label">系统口径：</span>以第一个可核对的韵脚为基准，逐句检查白脚末字：同韵系且平仄相反才判撞韵。新韵按十四韵部查表，平水韵按 106 部对应的平仄韵系映射表查表，不用普通话韵母猜测。查不到韵系或平仄的字跳过、不减格律完整度。</p>
+          <p class="k-line"><span class="k-label">扣除完整度：</span>每处减 3%，计入「押韵」维度；不会污染主韵脚的合规判定。</p>
+        </section>
+
+        <section class="k-chapter" id="bing-lianyun">
+          <div class="k-ch-head"><span class="k-ch-no">拾贰</span><h2 class="k-ch-title">连韵</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>相邻两个韵脚的字读音相同或相近，连着读含混不清，称为连韵。这里只比对相邻韵脚，中间隔了另一个韵脚就不算。</p>
+          <p class="k-line"><span class="k-label">系统口径：</span>逐对比较相邻韵脚：同字，或拼音音节相同（不计声调）即判连韵；缺拼音数据的字标未判定、不减格律完整度。声调不同但音节相同仍算，因为读起来容易混。</p>
+          <p class="k-line"><span class="k-label">例子：</span>相邻韵脚「中」「终」同音，即为连韵；「中」「同」韵母相同但声母不同，不算。</p>
+          <p class="k-line"><span class="k-label">扣除完整度：</span>每处减 2%，计入「押韵」维度。</p>
+        </section>
+
+        <section class="k-chapter" id="bing-jiyun">
+          <div class="k-ch-head"><span class="k-ch-no">拾叁</span><h2 class="k-ch-title">挤韵</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>一句之中，除韵脚外又用了与主韵同韵系的字，让韵声挤在一起。它与撞韵的区别见「撞韵」章：挤韵在句中，撞韵在白脚句尾。</p>
+          <p class="k-line"><span class="k-label">系统口径：</span>同一句里非韵脚位置出现 2 个及以上同韵系字，判违规；仅 1 个且紧靠句尾，只标「疑似」、不减格律完整度。白脚末字归撞韵处理，不在这里重复计。</p>
+          <p class="k-line"><span class="k-label">边界：</span>阈值选 2 字，是为了避开「句中恰好有一个同韵字」的常见情形；若只凭 1 字就判，误伤太多。</p>
+          <p class="k-line"><span class="k-label">扣除完整度：</span>每句减 3%，计入「押韵」维度；疑似情形不减格律完整度。</p>
+        </section>
+
+        <section class="k-chapter" id="bing-hezhang">
+          <div class="k-ch-head"><span class="k-ch-no">拾肆</span><h2 class="k-ch-title">合掌</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>一联上下两句的对应位置用了同义或近义的词，意思重复，像两只手掌合在一起。比如「孤舟」「独桨」对举，语义几乎一样。</p>
+          <p class="k-line"><span class="k-label">系统口径：</span>用内置小词对表加语义场大类做结构对齐比对；命中同义词对或同类语义时只输出「疑似合掌」。词表覆盖有限，也无法像人一样理解整句近似（例如「野岭青山」与「荒峰翠岫」），因此<b>只作提示、不硬判违规</b>。</p>
+          <p class="k-line"><span class="k-label">边界：</span>严格意义上的合掌要靠上下文和语义理解，纯前端离线词表做不到准确判定，本系统不追求硬判。</p>
+          <p class="k-line"><span class="k-label">系统：</span>合掌只作疑似提示，不减格律完整度。卡片上的「疑似」只提醒你自己核对上下联是否意思重复。</p>
+        </section>
+
+        <section class="k-chapter" id="teao">
+          <div class="k-ch-head"><span class="k-ch-no">拾伍</span><h2 class="k-ch-title">特拗（鲤鱼翻波）</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>特拗是近体诗的一种正规变格，不是出律。仄收句<span class="k-quote">平平平仄仄</span>把第三、四字对调成<span class="k-quote">平平仄平仄</span>，五言如此，七言对应<span class="k-quote">仄仄平平平仄仄</span>变为<span class="k-quote">仄仄平平仄平仄</span>，又称「鲤鱼翻波」。</p>
+          <p class="k-line"><span class="k-label">出处：</span>此式唐人律诗常见，尤其第七句。资料包以《御定全唐诗》抽样 366 首合格式诗验证：加入变格模板前仅 56.8% 通过，其中大量「近失」案例正是特拗被误判。</p>
+          <p class="k-line"><span class="k-label">判定：</span>当某句实际读音符合变格时，改用变格模板比对；同时在「对」「粘」检查中豁免特拗所在位置——它改动的正是五言第四字／七言第六字，恰是判对粘的关键位，只换模板不豁免会留下两个假错误。</p>
+          <p class="k-line"><span class="k-label">系统：</span>本检测页按宽松口径放行此类常见特殊律句，只作提示、不减格律完整度。</p>
+        </section>
+
+        <section class="k-chapter" id="duoyin">
+          <div class="k-ch-head"><span class="k-ch-no">拾陆</span><h2 class="k-ch-title">多音字读音集合</h2></div>
+          <p class="k-line"><span class="k-label">现象：</span>韵书把不少常用字同时列在平、仄两处。资料包实测前 200 高频字中有 33 个（约 16%）在平水韵中平仄两读，包括「不、中、相、长、为、行、思、看、重、深」这类极常用字；平水韵表中跨读音字共 1852 个。</p>
+          <p class="k-line"><span class="k-label">两种口径：</span>严格的「读音集合存在性」判定是——只要某字有任一读音能通过检查就不算错，所有读音皆违规才是错；对、粘检查则跳过平仄两可的字，无从断定就不臆测。代价是部分常用字实质逃过平仄检查。</p>
+          <p class="k-line"><span class="k-label">本系统：</span>采用「常用读音 + 手动覆盖」——多音字默认取韵书首次出现的读音作为常用读音，界面标「多」提示；你可在修改页点这个字手动指定平仄，指定后全站（标注、平仄出入、规则检测、候选推荐）统一按此判定，刷新也不丢。</p>
+          <p class="k-line"><span class="k-label">边界：</span>查无此字时不猜平仄、不计违规；对、粘检查跳过平仄两可字。这样保住硬核纠错属性，又不把「任一读音通过」当作默认放行。</p>
+        </section>
+
+        <section class="k-chapter" id="rusheng">
+          <div class="k-ch-head"><span class="k-ch-no">拾柒</span><h2 class="k-ch-title">入声与平水韵</h2></div>
+          <p class="k-line"><span class="k-label">为何要分：</span>中古有平、上、去、入四声，近体诗以平声为「平」，上、去、入为「仄」。普通话演变中入声消失，入声字散入四声；散入阴平、阳平的那批（石、白、竹、国、识、答、席、月……）用现代声调会全被判成平声，实际却是仄声。</p>
+          <p class="k-line"><span class="k-label">性质：</span>这是系统性错判而非随机误差——整个入声类别（17 个韵部）全数判反。一首七绝 28 字若含三个此类入声字，格律结论即失去意义，且错得毫无规律、使用者无从察觉。</p>
+          <p class="k-line"><span class="k-label">两套韵谱差别：</span>中华新韵以普通话声调为准，一二声平、三四声仄；平水韵查表判定，入声一律归仄。所以「白、国、月」在新韵是平、在平水韵是仄——切换韵谱后同一首诗的平仄结论可能不同，这是口径差异，不是程序出错。</p>
+          <p class="k-line"><span class="k-label">系统：</span>平水韵字表 8232 字源自 MIT 授权数据；入声字的韵部名带「入声」字样（如「入声六月」「入声一屋」），便于逐字核对。</p>
+          <p class="k-line"><span class="k-label">押韵：</span>入声字归仄，不能作平声韵脚；平水韵押韵的完整口径见「押韵·平水韵」一章。</p>
+        </section>
+
+        <section class="k-chapter" id="duizhang-boundary">
+          <div class="k-ch-head"><span class="k-ch-no">拾捌</span><h2 class="k-ch-title">对仗的判定边界</h2></div>
+          <p class="k-line"><span class="k-label">三层要求：</span>对仗的传统要求有平仄相对、词性相对、语义类别相当三层。系统已覆盖平仄相对，其余两层只做有限判断，并明确说明不完整。</p>
+          <p class="k-line"><span class="k-label">不查同类：</span>杜甫「感时花溅泪，恨别鸟惊心」中「花」属草木、「鸟」属鸟兽，类别不同却是千古名对——传统本就分工对与宽对，同类是工对，邻类相对亦可。要求同类会把大量佳作判为违规。</p>
+          <p class="k-line"><span class="k-label">不查词性：</span>文言词性极其流动，「春风又<span class="k-quote">绿</span>江南岸」的「绿」作动词、「<span class="k-quote">下</span>江陵」的「下」作动词。静态字对词性表必然误判，引入现代分词工具又破坏零依赖且模型以现代汉语训练，用于单音节的文言并不可靠。</p>
+          <p class="k-line"><span class="k-label">实际采用：</span>只查「同字相对」（明文规则，判为违规）与「封闭语义类相对」（数目、颜色、方位三类成员固定，作提示）。封闭类刻意取窄，「一」「上」「中」「金」「乌」等多义字一律不收；两字中只要有一字不在封闭类内，即不表态。</p>
+          <p class="k-line"><span class="k-label">局限：</span>词性不对、结构不对、合掌等对仗主要问题抓不到，一首完全没有对仗的「律诗」仍可能通过检查。通过此项不等于对仗合格。</p>
+        </section>
+
+        <section class="k-chapter" id="mingjia">
+          <div class="k-ch-head"><span class="k-ch-no">拾玖</span><h2 class="k-ch-title">名家用拗案例</h2></div>
+          <p class="k-line"><span class="k-label">为何收录：</span>把特拗当成出律，等于否定一批公认的典范作品。资料包以《御定全唐诗》抽样验证：正确建模特拗与多音字后，通过率由 56.8% 升至 64.2%，增益来自正确建模而非放宽标准。</p>
+          <p class="k-line"><span class="k-label">典型案例：</span>杨炯〈从军行〉「宁为百夫长」为<span class="k-quote">平平仄平仄</span>，正是五言特拗；杜甫「正是江南好风景」为<span class="k-quote">仄仄平平仄平仄</span>，是七言特拗。加入变格后，杨炯〈从军行〉、杜甫〈春望〉、王维〈相思〉、杜牧〈山行〉等合律名篇皆能通过。</p>
+          <p class="k-line"><span class="k-label">其他拗体：</span>孤平自救「仄平平仄平」因平声字数足够而自然通过；但对句相救等其他拗救形态（出句第 4/6 字拗、对句第 3/5 字救）本系统未单独建模，可能报为固定位不合。</p>
+          <p class="k-line"><span class="k-label">正确拒绝：</span>剩余未通过者经抽样主要是古体：押仄韵、三平尾、首句借邻韵——这些是格律上的真实差异，属于应当拒绝的情形，不是误判。</p>
+          <p class="k-line"><span class="k-label">说明：</span>资料包中 05 模块的平仄标注语料不含诗词原文，无法据此还原完整案例；本章案例均取自 02 ADR 与 03 设计文档中已列出的名篇，未作推测补写。</p>
+        </section>
+
+        <section class="k-chapter" id="gu-kuansong">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾</span><h2 class="k-ch-title">古体诗宽松口径</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>古体诗（古风）产生于近体格律定型之前，本无统一的平仄谱。系统按宽松口径只核对三件事：押韵（含换韵）、齐言字数、通用诗病。</p>
+          <p class="k-line"><span class="k-label">不查：</span>粘对、孤平、三平调、三仄尾与对仗都是近体规则，对古体不适用。古体句末三平并不算病，仄韵也完全合法。</p>
+          <p class="k-line"><span class="k-label">评分：</span>押韵 50 分、齐言字数 20 分、通用诗病 30 分；与近体的「平仄 / 押韵 / 对仗」三维不可直接比较。</p>
+          <p class="k-line"><span class="k-label">修改页：</span>古体不显示「应然平仄」，只提供逐字读音、多音字指定、同义候选与拖拽换位。</p>
+        </section>
+
+        <section class="k-chapter" id="gu-yayun">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾壹</span><h2 class="k-ch-title">古体押韵规则</h2></div>
+          <p class="k-line"><span class="k-label">基本：</span>偶句押韵是常规，首句可入韵也可不入韵。古体可以用仄声韵，这与近体只押平声韵不同。</p>
+          <p class="k-line"><span class="k-label">换韵：</span>一首古体可以几次换韵。每段以段内第一个可识别的韵脚定基准，段内按当前所选韵谱核对即算合法（新韵按十四部查表，平水按韵系通押）；换韵本身不减格律完整度。</p>
+          <p class="k-line"><span class="k-label">孤韵：</span>换韵段只有一个韵脚时，系统只提示「单独成韵，古体允许」，不判违规。</p>
+          <p class="k-line"><span class="k-label">扣除完整度：</span>段内串韵每处减 10%；查无字的韵脚标未判定、不减格律完整度。</p>
+        </section>
+
+        <section class="k-chapter" id="gu-linyun">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾贰</span><h2 class="k-ch-title">邻韵通押与平水韵系</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>邻韵是韵部相邻、声音相近的韵。古体允许邻韵通押，近体原则上不允许。</p>
+          <p class="k-line"><span class="k-label">系统口径：</span>严格跟随上方所选韵谱，不互相串台。选「中华新韵」时按官方十四部查表，查无字标未判定、不减格律完整度；选「平水韵」时才把平水韵部归入若干韵系，同一韵系内的邻韵按通押处理。</p>
+          <p class="k-line"><span class="k-label">边界：</span>近体仍按「押韵·平水韵」章的一韵到底口径，不因本章放宽；古体也不会借平水韵系去放宽新韵的判定。</p>
+        </section>
+
+        <section class="k-chapter" id="gu-qiyan">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾叁</span><h2 class="k-ch-title">古体齐言与杂言</h2></div>
+          <p class="k-line"><span class="k-label">齐言：</span>五古每句五字、七古每句七字。字数不齐会被结构校验拦截，不进入评分。</p>
+          <p class="k-line"><span class="k-label">杂言：</span>句长参差叫杂言，如《将进酒》一类。杂言不校验齐言字数，只要求每句至少一个字。</p>
+          <p class="k-line"><span class="k-label">自动识别：</span>体裁选「系统自动识别」时，全篇齐言五字判五古、齐言七字判七古、其余判杂言；用户若手选则不再覆盖。</p>
+        </section>
+
+        <section class="k-chapter" id="gu-shibing">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾肆</span><h2 class="k-ch-title">古体通用诗病口径</h2></div>
+          <p class="k-line"><span class="k-label">采用：</span>重字与连韵沿用近体同一套词表与判定，各每处减 2%；古体的偶句与入韵奇句都参与连韵比对，相邻两处韵脚同字或同音即判连韵。合掌因纯前端词表覆盖有限，只报疑似、不减格律完整度。</p>
+          <p class="k-line"><span class="k-label">差异：</span>近体的撞韵、挤韵依赖「白脚 / 韵脚」的律句结构，古体换韵频繁、白脚不定，故不纳入古体判定。</p>
+          <p class="k-line"><span class="k-label">提示：</span>规则卡会把重字、连韵、合掌疑似分条列出，点 ⓘ 可回看本章。</p>
+        </section>
+
+        <section class="k-chapter" id="weipanding">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾伍</span><h2 class="k-ch-title">未判定不减格律完整度</h2></div>
+          <p class="k-line"><span class="k-label">原则：</span>字不在韵字表或平仄表里时，系统输出「未判定」并跳过该处比对，不按拼音猜、不按常见字推。</p>
+          <p class="k-line"><span class="k-label">原因：</span>离线字表不可能收尽生僻字与异体字；宁可少判，也不能把「查不到」当成「错」。</p>
+          <p class="k-line"><span class="k-label">表现：</span>规则卡状态显示为「未判定」，注脚列出未判定处数；总分不受影响。</p>
+        </section>
+
+        <section class="k-chapter" id="ci-cipai">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾陆</span><h2 class="k-ch-title">词牌与词谱</h2></div>
+          <p class="k-line"><span class="k-label">词牌：</span>词牌本是曲调名，如沁园春、清平乐。同一词牌常有多个体格，字数、句数与平仄谱各有差别。</p>
+          <p class="k-line"><span class="k-label">别名：</span>系统支持正名与别名互查，例如「调笑令」即为「古调笑」，输入别名也能找到谱。</p>
+          <p class="k-line"><span class="k-label">选谱：</span>默认按输入的字数筛出可行体格，再逐体试算取完整度最高者；用户可在词牌栏下方手动指定体格。</p>
+        </section>
+
+        <section class="k-chapter" id="ci-cilin">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾柒</span><h2 class="k-ch-title">词林正韵十九部</h2></div>
+          <p class="k-line"><span class="k-label">分部：</span>词林正韵把押韵字归为十九部，与中华新韵十四部、平水韵一百零六部是三套不同体系。</p>
+          <p class="k-line"><span class="k-label">判定：</span>按字查部，同部才算押韵；拼音尾韵相近但不同部仍算串韵。系统不拿拼音韵母做近似。</p>
+          <p class="k-line"><span class="k-label">字表：</span>词轨字典独立于诗轨字表；表中同时给出平仄、韵部与展示用拼音，判定只用平仄与韵部。</p>
+        </section>
+
+        <section class="k-chapter" id="ci-biaoji">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾捌</span><h2 class="k-ch-title">词谱标记读法</h2></div>
+          <p class="k-line"><span class="k-label">字位：</span>谱中「平」「仄」「中」分别表示必平、必仄、平仄皆可；「中」位不参与比对。</p>
+          <p class="k-line"><span class="k-label">节奏：</span>斜杠后的「句、韵、读、换」是节奏标记，用来切句与标记韵脚位置，不是字位本身。</p>
+          <p class="k-line"><span class="k-label">阕界：</span>「^」表示换阕；遇到阕界或「换」标记，押韵另起一段并重建基准韵部。</p>
+        </section>
+
+        <section class="k-chapter" id="ci-lingzi">
+          <div class="k-ch-head"><span class="k-ch-no">贰拾玖</span><h2 class="k-ch-title">词牌领字说明</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>领字多在句首，领起下面一句或数句，本身平仄较自由，常见于慢词长调。</p>
+          <p class="k-line"><span class="k-label">high：</span>来自经典词作逐字核对的领字位，系统跳过该处平仄比对，并在结果里逐条说明。</p>
+          <p class="k-line"><span class="k-label">medium：</span>由规律推断的疑似领字位，只把平仄放宽为「中」并提示，不跳过节奏、不减格律完整度。二字领字覆盖其后的字位。</p>
+        </section>
+
+        <section class="k-chapter" id="ci-duoyin">
+          <div class="k-ch-head"><span class="k-ch-no">叁拾</span><h2 class="k-ch-title">词林多音字判定</h2></div>
+          <p class="k-line"><span class="k-label">口径：</span>词轨采用「任一读音满足即通过」：只要该字在词林中有一个读音符合谱字要求与韵部，即判通过。</p>
+          <p class="k-line"><span class="k-label">数据：</span>判定只用韵书的平仄与韵部号；拼音仅用于展示，绝不参与平仄或押韵结论。</p>
+          <p class="k-line"><span class="k-label">隔离：</span>词轨字典与诗轨字表完全分开。修改页查看词轨用字时读的是词林数据，显示基于词谱的应然平仄。</p>
+        </section>
+
+        <section class="k-chapter" id="ci-yayun">
+          <div class="k-ch-head"><span class="k-ch-no">叁拾壹</span><h2 class="k-ch-title">词体押韵分段</h2></div>
+          <p class="k-line"><span class="k-label">分段：</span>词按阕界与「换」标记分成若干韵段，每段取第一个可识别的韵脚为基准，段内逐韵脚核对词林韵部。</p>
+          <p class="k-line"><span class="k-label">换韵：</span>上下阕换韵、段落换韵都是合法写法，换段不减格律完整度；只有同一段内韵部不同才记串韵。</p>
+          <p class="k-line"><span class="k-label">扣除完整度：</span>串韵每处减 10%；查无读音或韵部的韵脚标未判定、不减格律完整度。</p>
+        </section>
+
+        <section class="k-chapter" id="ci-duizhang">
+          <div class="k-ch-head"><span class="k-ch-no">叁拾贰</span><h2 class="k-ch-title">词体无硬性对仗</h2></div>
+          <p class="k-line"><span class="k-label">释义：</span>词的对偶多为修辞选择，不像律诗颔联、颈联那样有硬性要求。部分词牌有对偶惯例，但不属于格律底线。</p>
+          <p class="k-line"><span class="k-label">系统：</span>词轨的对仗维度固定记满 20%、不减格律完整度；规则卡中该卡标为「跳过」，避免误以为漏检。</p>
+        </section>
+
+        <section class="k-chapter" id="ci-pingze">
+          <div class="k-ch-head"><span class="k-ch-no">叁拾叁</span><h2 class="k-ch-title">词牌平仄合谱</h2></div>
+          <p class="k-line"><span class="k-label">比对：</span>按词谱逐字位核对用户输入，每个字位对应一个「平 / 仄 / 中」要求；「中」位不比对。</p>
+          <p class="k-line"><span class="k-label">放宽：</span>领字按 high / medium 两套策略处理；多音字存在一个读音满足即通过；查无字跳过。</p>
+          <p class="k-line"><span class="k-label">扣除完整度：</span>不合谱每处减 2%，计入平仄维度；修改页显示基于词谱的应然平仄，便于逐字调整。</p>
+        </section>
+      </article>
+    </main>
+  </div>
+
+  
+  
+    </section>
+    <section class="view-page" id="view-about" data-page="about" aria-label="关于韵镜" hidden>
+
+  <div class="a-app" id="a-app">
+    <div class="a-mask" id="a-mask" aria-hidden="true"></div>
+
+    <aside class="a-side" aria-label="关于韵镜目录">
+      <div class="a-side-head"><b>关于韵镜</b><small>使用说明手册</small></div>
+      <nav class="a-side-body" id="a-side-body">
+        <div class="a-group" data-group="origin">
+          <button type="button" class="a-group-trigger" aria-expanded="false">
+            <span class="a-toc-group">缘起与目标</span><span class="a-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="a-group-panel">
+            <ul class="a-toc">
+              <li><a href="#a-origin" data-anchor="a-origin">缘起与目标</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="a-group" data-group="features">
+          <button type="button" class="a-group-trigger" aria-expanded="false">
+            <span class="a-toc-group">功能一览</span><span class="a-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="a-group-panel">
+            <ul class="a-toc">
+              <li><a href="#a-features" data-anchor="a-features">功能一览</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="a-group" data-group="guide">
+          <button type="button" class="a-group-trigger" aria-expanded="false">
+            <span class="a-toc-group">操作指南</span><span class="a-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="a-group-panel">
+            <ul class="a-toc">
+              <li><a href="#a-guide-1" data-anchor="a-guide-1">壹　类别</a></li>
+              <li><a href="#a-guide-2" data-anchor="a-guide-2">贰　体裁</a></li>
+              <li><a href="#a-guide-3" data-anchor="a-guide-3">叁　句式</a></li>
+              <li><a href="#a-guide-4" data-anchor="a-guide-4">肆　韵谱</a></li>
+              <li><a href="#a-guide-5" data-anchor="a-guide-5">伍　格律谱</a></li>
+              <li><a href="#a-guide-6" data-anchor="a-guide-6">陆　填写与鉴定</a></li>
+              <li><a href="#a-guide-7" data-anchor="a-guide-7">柒　查标注与修改</a></li>
+              <li><a href="#a-guide-8" data-anchor="a-guide-8">捌　离线与隐私</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="a-group" data-group="value">
+          <button type="button" class="a-group-trigger" aria-expanded="false">
+            <span class="a-toc-group">完整度与文学性</span><span class="a-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="a-group-panel">
+            <ul class="a-toc">
+              <li><a href="#a-value" data-anchor="a-value">完整度与文学性</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="a-group" data-group="boundary">
+          <button type="button" class="a-group-trigger" aria-expanded="false">
+            <span class="a-toc-group">边界与版本</span><span class="a-group-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="a-group-panel">
+            <ul class="a-toc">
+              <li><a href="#a-boundary" data-anchor="a-boundary">边界与版本</a></li>
+            </ul>
+          </div>
+        </div>
+      </nav>
+      <div class="a-side-foot">
+        <button type="button" class="a-mini-btn" id="a-back-menu">← 返回主菜单</button>
+      </div>
+    </aside>
+
+    <main class="a-main" id="a-main">
+      <div class="a-toolbar">
+        <div class="a-tool-left">
+          <button type="button" class="a-drawer-toggle" id="a-drawer-toggle">☰ 目录</button>
+          <button type="button" class="a-back" id="a-back-main">← 返回主菜单</button>
+        </div>
+        <span class="a-crumb">韵镜诗词 · 关于韵镜</span>
+      </div>
+
+      <article class="a-doc">
+        <p class="a-doc-intro">韵镜诗词 · 使用说明手册。本页只讲系统本身——它为何而来、能做什么、怎么用，以及格律完整度该怎样看待。本模块独立成篇，不与其他检测或科普模块互相跳转。</p>
+
+        <section class="a-chapter" id="a-origin">
+          <div class="a-ch-head"><h2 class="a-ch-title">缘起与目标</h2></div>
+          <p class="a-line"><strong class="a-label">韵镜诗词致力于</strong>成为诗词爱好者与专业人员的写作与检测助手，也愿做初学者的引路人——在逐字标注与科普卡片中，帮你读懂格律、走近诗词知识。系统只做客观检测，不替你判断作品的好坏。</p>
+        </section>
+
+        <section class="a-chapter" id="a-features">
+          <div class="a-ch-head"><h2 class="a-ch-title">功能一览</h2></div>
+          <ul class="a-feature-list">
+            <li><span class="a-label">三轨检测：</span>近体 / 古体 / 词，各按专属口径判定</li>
+            <li><span class="a-label">逐字标注：</span>平仄、读音、多音字手动指定</li>
+            <li><span class="a-label">修改重算：</span>换字、同义词、拖拽，返回即重算</li>
+            <li><span class="a-label">科普跳转：</span>33 章词条，规则卡 ⓘ 一键直达</li>
+            <li><span class="a-label">诗韵双谱：</span>近体诗 / 古体诗可切换中华新韵、平水韵</li>
+            <li><span class="a-label">词林正韵：</span>词轨专用（十九部），选定词牌后自动应用，无需切换</li>
+            <li><span class="a-label">词谱选体：</span>默认系统自动择优，也可手动切换为该词牌的其他体</li>
+            <li><span class="a-label">完整度：</span>扣减明细与总分严格一致</li>
+            <li><span class="a-label">离线单文件：</span>本地运行，不上传内容</li>
+          </ul>
+        </section>
+
+        <section class="a-chapter" id="a-guide">
+          <div class="a-ch-head"><h2 class="a-ch-title">操作指南</h2></div>
+          <p class="a-line">从「类别」到「格律谱」，一共五个选项，按轨道分工。标注「系统自动识别 / 系统自动选谱」的项可以放心交给系统，也可以自己指定；标注「固定」的项不提供切换入口。下面按近体诗、古体诗、词逐项说明。</p>
+
+          <div class="a-sub" id="a-guide-1">
+            <h3 class="a-sub-title">壹　类别（需手动选择，默认近体诗）</h3>
+            <p class="a-step"><span class="a-step-no">①</span><strong class="a-label">近体诗</strong>　严格格律口径，检测平仄、粘对、孤平、三平调、拗救、对仗、押韵与诗病。选它后，体裁、句式、韵谱、格律谱四项全部显示。</p>
+            <p class="a-step"><span class="a-step-no">②</span><strong class="a-label">古体诗</strong>　宽松口径，只看押韵、齐言与通用诗病。选它后隐藏句式、格律谱，保留体裁与韵谱。</p>
+            <p class="a-step"><span class="a-step-no">③</span><strong class="a-label">词</strong>　内置 818 个词牌，按词林正韵十九部校验，自动放宽领字位置。选它后诗轨四项全部隐藏，改为「词牌」「词谱」两行。</p>
+          </div>
+
+          <div class="a-sub" id="a-guide-2">
+            <h3 class="a-sub-title">贰　体裁</h3>
+            <p class="a-step"><span class="a-step-no">①</span><strong class="a-label">近体诗</strong>　默认「系统自动识别（推荐）」，也可手选绝句 / 律诗。</p>
+            <p class="a-step"><span class="a-step-no">②</span><strong class="a-label">古体诗</strong>　默认「系统自动识别（推荐）」，也可手选五古 / 七古 / 杂言。</p>
+            <p class="a-step"><span class="a-step-no">③</span><strong class="a-label">词</strong>　不显示体裁，改由词牌决定——输入词牌名，或从联想列表里选。</p>
+          </div>
+
+          <div class="a-sub" id="a-guide-3">
+            <h3 class="a-sub-title">叁　句式</h3>
+            <p class="a-step"><span class="a-step-no">①</span><strong class="a-label">近体诗</strong>　默认自动识别，也可手选五言 / 七言，与体裁拼成具体谱式（如五绝、七律）。若体裁或句式已经手选了一项，自动识别只在另一项内收敛，不会覆盖你的选择。</p>
+            <p class="a-step"><span class="a-step-no">②</span><strong class="a-label">古体诗</strong>　不显示句式；齐言或杂言由系统按你输入的诗句自行判断。</p>
+            <p class="a-step"><span class="a-step-no">③</span><strong class="a-label">词</strong>　不显示句式；每句长短由所选词谱固定。</p>
+          </div>
+
+          <div class="a-sub" id="a-guide-4">
+            <h3 class="a-sub-title">肆　韵谱</h3>
+            <p class="a-step"><span class="a-step-no">①</span><strong class="a-label">近体诗</strong>　可在中华新韵（推荐）/ 平水韵之间切换，随选随重算。</p>
+            <p class="a-step"><span class="a-step-no">②</span><strong class="a-label">古体诗</strong>　同样可切换。新韵按官方十四部查表；平水韵按邻韵同系通押；查不到读音或韵部的字标为未判定，不减格律完整度。</p>
+            <p class="a-step"><span class="a-step-no">③</span><strong class="a-label">词</strong>　不显示韵谱，固定使用词林正韵十九部，选定词牌后自动应用，无需切换。</p>
+          </div>
+
+          <div class="a-sub" id="a-guide-5">
+            <h3 class="a-sub-title">伍　格律谱</h3>
+            <p class="a-step"><span class="a-step-no">①</span><strong class="a-label">近体诗</strong>　默认「系统自动选谱（推荐）」，系统按完整度最高自动择优；可在下拉里手动切换为该诗体的其他谱。切换体裁或句式后，会重置回自动选谱。</p>
+            <p class="a-step"><span class="a-step-no">②</span><strong class="a-label">古体诗</strong>　不显示格律谱——古体没有固定平仄谱，只提供逐字读音与通用诗病提示。</p>
+            <p class="a-step"><span class="a-step-no">③</span><strong class="a-label">词</strong>　对应「词谱」行，默认「系统自动选谱（推荐）」择优，也可手动切换到该词牌的其他体。</p>
+          </div>
+
+          <div class="a-sub" id="a-guide-6">
+            <h3 class="a-sub-title">陆　填写与鉴定</h3>
+            <p class="a-step"><span class="a-step-no">①</span><strong class="a-label">近体诗 / 古体诗</strong>　直接粘贴诗句，多句换行或用标点分隔，诗题选填。</p>
+            <p class="a-step"><span class="a-step-no">②</span><strong class="a-label">词</strong>　先定词牌（手输或联想选），再填词句。</p>
+            <p class="a-step"><span class="a-step-no">③</span><strong class="a-label">点鉴定</strong>　得到格律完整度百分比与逐条规则卡；每张卡标注状态与扣减，明细之和与总分严格一致。</p>
+          </div>
+
+          <div class="a-sub" id="a-guide-7">
+            <h3 class="a-sub-title">柒　查标注与修改</h3>
+            <p class="a-step"><span class="a-step-no">①</span>结果逐字标出平仄与读音，多音字可手动指定读法；规则卡的 ⓘ 可跳转科普对应章节，33 章随时查阅。</p>
+            <p class="a-step"><span class="a-step-no">②</span>点「修改」可换字、选同义词候选、拖拽字序。词轨保留词谱「应然平仄」提示，古体只给读音与通用诗病提示。</p>
+            <p class="a-step"><span class="a-step-no">③</span>返回后按<strong class="a-label">当前轨道自己的引擎</strong>重算，百分比与卡片即时刷新。</p>
+          </div>
+
+          <div class="a-sub" id="a-guide-8">
+            <h3 class="a-sub-title">捌　离线与隐私</h3>
+            <p class="a-step"><span class="a-step-no">①</span>全程纯前端离线运行，内容只在本地处理，不上传你输入的任何文字。</p>
+          </div>
+        </section>
+
+        <section class="a-chapter" id="a-value">
+          <div class="a-ch-head"><h2 class="a-ch-title">完整度与文学性</h2></div>
+          <p class="a-line">格律完整度衡量的只是形式规范，不是作品的高下。请看两首例诗：</p>
+          <div class="a-example-grid">
+            <div class="a-example">
+              <div class="a-example-head">
+                <span class="a-example-title">《爬山》</span>
+                <span class="a-badge">近体诗 · 新韵 · 100%</span>
+              </div>
+              <p class="a-verse">今朝天气好，一起去游山。<br>看尽风光美，归来吃大餐。</p>
+              <p class="a-line" style="margin:8px 0 0">完全合律。</p>
+            </div>
+            <div class="a-example">
+              <div class="a-example-head">
+                <span class="a-example-title">《七律·和郭沫若同志》</span>
+                <span class="a-badge">近体诗 · 平水韵 · 94%</span>
+              </div>
+              <p class="a-verse">一从大地起风雷，便有精生白骨堆。<br>僧是愚氓犹可训，妖为鬼蜮必成灾。<br>金猴奋起千钧棒，玉宇澄清万里埃。<br>今日欢呼孙大圣，只缘妖雾又重来。</p>
+              <p class="a-line" style="margin:8px 0 0">「大」「起」「妖」三处重字，各减 2%，合计减 6%。</p>
+            </div>
+          </div>
+          <p class="a-line">但 <span class="a-quote">94%</span> 并不代表这首诗比 <span class="a-quote">100%</span> 差。现实里往往恰恰相反：过于追求格律严丝合缝，诗词的文学性反而会下降。</p>
+          <p class="a-encourage"><strong>所以请大胆用词、大胆下笔。</strong> 不必为了凑满 100% 反复纠结一个字，更不必担心格律会束缚表达——格律是工具，不是枷锁。一遍遍尝试、一遍遍替换，才更有机会找到心中那个最妥帖的字。真正动人的句子，往往就藏在下一次勇敢的落笔里。</p>
+        </section>
+
+        <section class="a-chapter" id="a-boundary">
+          <div class="a-ch-head"><h2 class="a-ch-title">边界与版本</h2></div>
+          <p class="a-line">本系统不评判文学审美，合掌只报疑似、不减格律完整度；查无读音或韵部的字标为未判定，同样不减格律完整度。纯前端离线运行，版本 v1.0。</p>
+        </section>
+      </article>
+    </main>
+  </div>
+
+  
+  
+    </section>
+
+    </div>
+  </div>
+
+  <!-- 登录屏 -->
+  <div class="login-screen" id="login-screen">
+    <div class="login-card" id="login-card">
+      <div class="seal" aria-hidden="true">诗</div>
+      <h1 class="vtitle">韵镜诗词</h1>
+      <div class="hairline" aria-hidden="true"></div>
+
+      <label class="field">
+        <span class="field-label">账号</span>
+        <span class="frame">
+          <i class="corner corner-tl" aria-hidden="true"></i>
+          <i class="corner corner-br" aria-hidden="true"></i>
+          <input id="login-user" type="text" placeholder="请输入账号" autocomplete="username" spellcheck="false">
+        </span>
+      </label>
+      <label class="field">
+        <span class="field-label">密码</span>
+        <span class="frame">
+          <i class="corner corner-tl" aria-hidden="true"></i>
+          <i class="corner corner-br" aria-hidden="true"></i>
+          <input id="login-pass" type="password" placeholder="请输入密码" autocomplete="current-password">
+        </span>
+      </label>
+
+      <p class="login-error" id="login-error" aria-live="polite"></p>
+      <button class="ink-btn" id="login-btn" type="button"><span>登录（入卷）</span></button>
+      <p class="login-foot">纯前端演示 · 账号密码非空即可入卷</p>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+  var body = document.body;
+  var user = document.getElementById('login-user');
+  var pass = document.getElementById('login-pass');
+  var btn = document.getElementById('login-btn');
+  var err = document.getElementById('login-error');
+  var card = document.getElementById('login-card');
+  var targetX = 0, targetY = 0, curX = 0, curY = 0;
+  var parallaxOn = false;
+  var layers = [].slice.call(document.querySelectorAll('[data-depth]'));
+  function setPointer(clientX, clientY) {
+    targetX = (clientX / window.innerWidth - 0.5) * 2;
+    targetY = (clientY / window.innerHeight - 0.5) * 2;
+  }
+  window.addEventListener('mousemove', function (e) { if (parallaxOn) setPointer(e.clientX, e.clientY); }, { passive: true });
+  window.addEventListener('touchmove', function (e) { if (parallaxOn && e.touches && e.touches.length) setPointer(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  function tick() {
+    curX += (targetX - curX) * 0.075;
+    curY += (targetY - curY) * 0.075;
+    var base = window.innerWidth < 640 ? 14 : 26;
+    var margin = Math.min(window.innerWidth, window.innerHeight) * 0.05;
+    var max = Math.min(base, margin / 0.92);
+    for (var i = 0; i < layers.length; i++) {
+      var layer = layers[i];
+      var depth = parseFloat(layer.getAttribute('data-depth')) || 0;
+      var dx = (-curX * max * depth).toFixed(2);
+      var dy = (-curY * max * 0.55 * depth).toFixed(2);
+      layer.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+    }
+    window.requestAnimationFrame(tick);
+  }
+  window.requestAnimationFrame(tick);
+  function enter() {
+    if (!user.value.trim() || !pass.value.trim()) {
+      err.textContent = '请填写账号与密码，方可入卷。';
+      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+      return;
+    }
+    err.textContent = '';
+    body.classList.add('s-entering');
+    window.setTimeout(function () { body.classList.add('s-entered'); }, 220);
+    window.setTimeout(function () { parallaxOn = true; }, 1800);
+    // 登录后立即使视图可见（单文档无 iframe ready）
+    var panel = document.getElementById('glass-panel');
+    if (panel) panel.classList.add('ready');
+  }
+  btn.addEventListener('click', enter);
+  [user, pass].forEach(function (el) {
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') enter(); });
+  });
+})();
+</script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/standard.js"></script>
+<script src="assets/js/pinyin-calibration.js"></script>
+<script src="assets/js/lexicon-data.js"></script>
+<script src="assets/js/lexicon.js"></script>
+<script src="assets/js/lexicon-full-data.js"></script>
+<script src="assets/js/lexicon-full.js"></script>
+<script src="assets/js/lexicon-clean-data.js"></script>
+<script src="assets/js/lexicon-clean.js"></script>
+<script src="assets/js/cilin-word-data.js"></script>
+<script src="assets/js/cilin-lexicon.js"></script>
+<script src="assets/js/semantic-field-data.js"></script>
+<script src="assets/js/semantic-filter.js"></script>
+<script src="assets/js/semantic-guard.js"></script>
+<script src="assets/js/rhyme.js"></script>
+<script src="assets/js/xinyun-rhyme-data.js"></script>
+<script src="assets/js/char-expand-data.js"></script>
+<script src="assets/js/char-expand.js"></script>
+<script src="assets/js/pingshui-data.js"></script>
+<script src="assets/js/pingshui-variants.js"></script>
+<script src="assets/js/rhyme-system.js"></script>
+<script src="assets/js/pingshui-family-data.js"></script>
+<script src="assets/js/ci-tunes-data.js"></script>
+<script src="assets/js/ci-polyphone-data.js"></script>
+<script src="assets/js/ci-leading-data.js"></script>
+<script src="assets/js/poetic-faults.js"></script>
+<script src="assets/js/engine.js"></script>
+<script src="assets/js/rules.js"></script>
+<script src="assets/js/tooltip.js"></script>
+<script src="assets/js/ink-dropdown.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/edit.js"></script>
+<script src="assets/js/view-router.js"></script>
+<script>(function(){var cs=document.querySelectorAll('#view-menu .m-card');for(var i=0;i<cs.length;i++){cs[i].addEventListener('click',function(){window.FrameBridge.go(this.getAttribute('data-page'));});}})();</script>
+<script>(function(){var b=document.getElementById('back-to-menu');if(b)b.addEventListener('click',function(){window.FrameBridge.go('menu');});})();</script>
+<script>
+    (function () {
+      var app = document.getElementById('k-app');
+      var side = document.querySelector('.k-side');
+      var links = [].slice.call(document.querySelectorAll('#k-side-body a[data-anchor]'));
+      var chapters = [].slice.call(document.querySelectorAll('.k-chapter'));
+      var groups = [].slice.call(document.querySelectorAll('.k-group'));
+      var toggles = [].slice.call(document.querySelectorAll('.k-group-trigger'));
+      var backBtn = document.getElementById('k-back-detect');
+      var isMobile = function () { return window.matchMedia && window.matchMedia('(max-width: 620px)').matches; };
+
+      /* ---------- 手风琴：一次只开一个板块，展开区在文档流内撑高，不遮挡 ---------- */
+      function setGroup(group, open) {
+        group.classList.toggle('is-open', open);
+        var trigger = group.querySelector('.k-group-trigger');
+        if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+      toggles.forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          var group = trigger.closest('.k-group');
+          var willOpen = !group.classList.contains('is-open');
+          groups.forEach(function (g) { setGroup(g, false); });
+          if (willOpen) setGroup(group, true);
+        });
+      });
+      function openGroupOf(id) {
+        var link = links.filter(function (a) { return a.getAttribute('data-anchor') === id; })[0];
+        if (!link) return;
+        var group = link.closest('.k-group');
+        groups.forEach(function (g) { setGroup(g, g === group); });
+      }
+
+      /* ---------- 抽屉开合 ---------- */
+      document.getElementById('k-drawer-toggle').addEventListener('click', function () {
+        if (isMobile()) {
+          app.classList.toggle('side-open');
+        } else {
+          app.classList.toggle('side-collapsed');
+        }
+      });
+      document.getElementById('k-mask').addEventListener('click', function () {
+        app.classList.remove('side-open');
+      });
+
+      /* ---------- 章节定位：滚动发生在唯一的 .k-app 容器上 ---------- */
+      function activate(id, keepDrawer) {
+        links.forEach(function (a) {
+          a.classList.toggle('is-active', a.getAttribute('data-anchor') === id);
+        });
+        chapters.forEach(function (sec) { sec.classList.toggle('is-target', sec.id === id); });
+        openGroupOf(id);
+        var target = document.getElementById(id);
+        if (target) {
+          var top = target.getBoundingClientRect().top -
+            app.getBoundingClientRect().top + app.scrollTop - 64;
+          app.scrollTop = Math.max(0, top);
+        }
+        if (!keepDrawer && isMobile()) app.classList.remove('side-open');
+      }
+      function applyHash() {
+        var id = decodeURIComponent(String(location.hash || '').replace(/^#/, '')) || 'yisanwu';
+        activate(id, true);
+      }
+      links.forEach(function (a) {
+        a.addEventListener('click', function (e) {
+          e.preventDefault();
+          var id = this.getAttribute('data-anchor');
+          if (location.hash !== '#' + id) location.hash = id;
+          else activate(id);
+          if (isMobile()) app.classList.remove('side-open');
+        });
+      });
+
+      /* ---------- 返回按钮：按来源决定目标与文字 ---------- */
+      var backTarget = 'menu';
+      function goBack() {
+        if (window.FrameBridge) window.FrameBridge.go(backTarget);
+        else location.href = backTarget === 'menu' ? 'menu.html' : 'index.html';
+      }
+      function applyBack(from) {
+        backTarget = (from === 'detect') ? 'detect' : 'menu';
+        backBtn.textContent = backTarget === 'menu' ? '← 返回主菜单' : '← 返回检测系统';
+      }
+      backBtn.addEventListener('click', goBack);
+      document.getElementById('k-back-menu').addEventListener('click', function () {
+        if (window.FrameBridge) window.FrameBridge.go('menu');
+        else location.href = 'menu.html';
+      });
+
+      /* ---------- 单文档入口：由路由脚本下发来源与锚点，同文档直接定位 ---------- */
+      function enter(from, anchor) {
+        applyBack(from === 'detect' ? 'detect' : 'menu');
+        activate(anchor || 'yisanwu', true);
+      }
+      // 供单文档 view-router.js 调用；独立打开此 HTML 时下面逻辑照常工作
+      window.KnowledgeView = {
+        enter: enter,
+        applyBack: applyBack,
+        activate: activate,
+        goBack: goBack
+      };
+      // 独立打开：无路由消息，默认回主菜单，默认展开基础概念首章
+      applyBack('menu');
+      window.addEventListener('hashchange', applyHash);
+      applyHash();
+    })();
+  </script>
+<script>
+    (function () {
+      var app = document.getElementById('a-app');
+      var links = [].slice.call(document.querySelectorAll('#a-side-body a[data-anchor]'));
+      var chapters = [].slice.call(document.querySelectorAll('.a-chapter, .a-sub'));
+      var groups = [].slice.call(document.querySelectorAll('.a-group'));
+      var toggles = [].slice.call(document.querySelectorAll('.a-group-trigger'));
+      var isMobile = function () { return window.matchMedia && window.matchMedia('(max-width: 620px)').matches; };
+
+      /* 手风琴：一次只开一个一级板块，展开区在文档流内撑高，不遮挡 */
+      function setGroup(group, open) {
+        group.classList.toggle('is-open', open);
+        var trigger = group.querySelector('.a-group-trigger');
+        if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+      toggles.forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+          var group = trigger.closest('.a-group');
+          var willOpen = !group.classList.contains('is-open');
+          groups.forEach(function (g) { setGroup(g, false); });
+          if (willOpen) setGroup(group, true);
+        });
+      });
+      function openGroupOf(id) {
+        var link = links.filter(function (a) { return a.getAttribute('data-anchor') === id; })[0];
+        var group;
+        if (link) {
+          group = link.closest('.a-group');
+        } else {
+          group = groups.filter(function (g) {
+            return g.getAttribute('data-group') === id || !!g.querySelector('#' + id);
+          })[0];
+        }
+        if (group) groups.forEach(function (g) { setGroup(g, g === group); });
+      }
+
+      /* 目录开合：桌面折叠侧栏让位正文，移动端抽屉覆盖 */
+      document.getElementById('a-drawer-toggle').addEventListener('click', function () {
+        if (isMobile()) app.classList.toggle('side-open');
+        else app.classList.toggle('side-collapsed');
+      });
+      document.getElementById('a-mask').addEventListener('click', function () {
+        app.classList.remove('side-open');
+      });
+
+      /* 章节定位：滚动发生在 .a-app 容器上；本模块不跳转其他模块 */
+      function activate(id, keepDrawer) {
+        links.forEach(function (a) {
+          a.classList.toggle('is-active', a.getAttribute('data-anchor') === id);
+        });
+        chapters.forEach(function (sec) { sec.classList.toggle('is-target', sec.id === id); });
+        openGroupOf(id);
+        var target = document.getElementById(id);
+        if (target) {
+          var top = target.getBoundingClientRect().top -
+            app.getBoundingClientRect().top + app.scrollTop - 64;
+          app.scrollTop = Math.max(0, top);
+        }
+        if (!keepDrawer && isMobile()) app.classList.remove('side-open');
+      }
+      links.forEach(function (a) {
+        a.addEventListener('click', function (e) {
+          e.preventDefault();
+          activate(this.getAttribute('data-anchor'));
+        });
+      });
+
+      /* 唯一出口：回主菜单。不提供检测/科普入口，三模块互不联通 */
+      function goMenu() {
+        if (window.FrameBridge) window.FrameBridge.go('menu');
+        else location.href = 'menu.html';
+      }
+      document.getElementById('a-back-menu').addEventListener('click', goMenu);
+      document.getElementById('a-back-main').addEventListener('click', goMenu);
+
+      /* 单文档入口：由 view-router.js 下发锚点，同文档内直接定位 */
+      window.AboutView = {
+        enter: function (anchor) { activate(anchor || 'a-origin', true); },
+        activate: activate
+      };
+      activate('a-origin', true);
+    })();
+  </script>
+</body>
+</html>

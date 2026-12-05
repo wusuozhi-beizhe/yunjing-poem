@@ -1,0 +1,1755 @@
+:root {
+  --paper: #f5efe0;
+  --ink: #2b2b2b;
+  --ink-light: #6f6a60;
+  --ink-faint: rgba(43, 43, 43, 0.08);
+  --seal: #9b3d32;
+  /* 选句/选字框选高亮：主界面悬停与修改页选中共用同一视觉 */
+  --az-highlight-bg: rgba(155, 61, 50, 0.14);
+  /* 选句 / 选字 hover：平滑 ease-out，无过冲 */
+  --ease-hover: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* 引导词加粗：冒号一并包含在 strong 内 */
+.lead {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
+  /* 全局滚动：仅约束横向，纵向交给 body 自然滚动 */
+  overflow-x: hidden;
+  position: relative;
+}
+
+/* 淡墨晕染：低透明度径向渐变，叠在宣纸底上 */
+.ink-wash {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(28px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ink-wash-1 {
+  width: 380px;
+  height: 380px;
+  top: -120px;
+  left: -90px;
+  background: radial-gradient(circle, rgba(43, 43, 43, 0.10) 0%, rgba(43, 43, 43, 0.03) 45%, transparent 70%);
+}
+
+.ink-wash-2 {
+  width: 460px;
+  height: 460px;
+  bottom: -160px;
+  right: -120px;
+  background: radial-gradient(circle, rgba(43, 43, 43, 0.09) 0%, rgba(43, 43, 43, 0.025) 50%, transparent 72%);
+}
+
+.ink-wash-3 {
+  width: 260px;
+  height: 260px;
+  top: 42%;
+  left: 8%;
+  background: radial-gradient(circle, rgba(43, 43, 43, 0.045) 0%, transparent 68%);
+}
+
+.app-shell {
+  position: relative;
+  z-index: 1;
+  /* 由内容撑高，不再锁定视口高度；页面整体随 body 滚动 */
+  min-height: 100vh;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 48px 32px;
+  display: flex;
+  flex-direction: column;
+}
+
+.view {
+  /* 内容驱动高度，参与 app-shell 的自然流 */
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.view[hidden] {
+  display: none;
+}
+
+/* 返回主菜单：文档流内左上角，随页面滚动自然滚走；下方留白避免压住标题 */
+.back-to-menu {
+  position: static;
+  align-self: flex-start;
+  width: max-content;
+  margin: 0 0 12px 0;
+  padding: 6px 12px;
+  border: 1px solid rgba(155, 61, 50, 0.35);
+  border-radius: 2px;
+  background: rgba(247, 243, 235, 0.9);
+  color: var(--seal);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+.back-to-menu:hover { background: rgba(155, 61, 50, 0.08); border-color: var(--seal); }
+.back-to-menu[hidden] { display: none !important; }
+
+.site-header {
+  text-align: center;
+  flex-shrink: 0;
+  margin-bottom: 14px;
+}
+
+.site-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-indent: 0.32em;
+}
+
+.site-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ink-light);
+  letter-spacing: 0.18em;
+}
+
+.input-section {
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+/* 诗体大类联动：词牌/词谱/句式/格律谱行的隐藏必须压过 display:flex */
+.form-row[hidden] { display: none; }
+
+.field-label {
+  font-size: 14px;
+  color: var(--ink-light);
+  letter-spacing: 0.1em;
+}
+
+.form-select {
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(43, 43, 43, 0.35);
+  border-radius: 0;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  padding: 4px 22px 5px 6px;
+  cursor: pointer;
+  outline: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--ink-light) 50%),
+                    linear-gradient(135deg, var(--ink-light) 50%, transparent 50%);
+  background-position: calc(100% - 10px) 12px, calc(100% - 5px) 12px;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.form-select:focus {
+  border-bottom-color: var(--ink);
+}
+
+/* 独立诗题框：与下拉框同一套水墨下划线，宽度自适应内容 */
+.title-row {
+  justify-content: flex-start;
+  padding-left: 2px;
+}
+
+.poem-title-input {
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-width: 120px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(43, 43, 43, 0.35);
+  border-radius: 0;
+  padding: 4px 6px 5px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.poem-title-input::placeholder {
+  color: var(--ink-light);
+  opacity: 0.7;
+}
+
+.poem-title-input:focus {
+  border-bottom-color: var(--ink);
+}
+
+/* 诗题标签：字数较多，手机端必须整块不换行；左侧固定宽度、右侧输入框留足间距。
+ * 不设 min-width 给 label，避免窄屏挤压输入框；横屏另收窄字号保持同一基线。 */
+.title-row {
+  gap: 12px;
+}
+
+.title-row .field-label {
+  white-space: nowrap;
+  flex: 0 0 auto;
+  min-width: 0;
+  letter-spacing: 0.06em;
+}
+
+.title-row .poem-title-input {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .title-row { gap: 8px; }
+  .title-row .field-label { font-size: 13px; letter-spacing: 0.02em; }
+}
+
+@media (orientation: landscape) and (max-height: 480px) {
+  .title-row { gap: 8px; padding-left: 0; }
+  .title-row .field-label { font-size: 12px; letter-spacing: 0.02em; }
+}
+
+/* ---- 词牌联想输入框（手写 Combo Box）----
+ * 原生 datalist 不能约束弹层高度，也无法统一模糊匹配规则；这里用 input + ul，
+ * 只接管视觉与交互，原有 ci-tune-input / populateCiFormats() 契约完全不变。 */
+.ci-combo {
+  position: relative;
+  flex: 1 1 220px;
+  max-width: 320px;
+  min-width: 0;
+}
+
+.ci-combo .poem-title-input {
+  display: block;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+
+.ci-combo-menu {
+  position: absolute;
+  z-index: 40;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 250px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 2px 0 0;
+  padding: 4px 0;
+  list-style: none;
+  background: rgba(247, 243, 235, 0.98);
+  border: 1px solid rgba(43, 43, 43, 0.28);
+  border-radius: 3px;
+  box-shadow: 0 8px 22px rgba(43, 43, 43, 0.14);
+}
+
+.ci-combo-menu[hidden] { display: none; }
+
+.ci-combo-item {
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ci-combo-item:hover,
+.ci-combo-item.is-active {
+  background: rgba(155, 61, 50, 0.10);
+  color: var(--seal);
+}
+
+.ci-combo-empty {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+.poem-input {
+  display: block;
+  width: 100%;
+  min-height: 88px;
+  resize: none;
+  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(43, 43, 43, 0.18);
+  border-radius: 2px;
+  padding: 12px 16px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.9;
+  outline: none;
+  box-shadow: inset 0 0 24px rgba(43, 43, 43, 0.02);
+  /* 输入框保留正常文本选中/复制能力（与诗句区的 user-select:none 隔离） */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.poem-input::placeholder {
+  color: var(--ink-light);
+  opacity: 0.7;
+}
+
+.poem-input:focus {
+  border-color: rgba(43, 43, 43, 0.42);
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.ink-button {
+  appearance: none;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font-family: inherit;
+  font-size: 15px;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  padding: 7px 30px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.ink-button:hover {
+  background: transparent;
+  color: var(--ink);
+}
+
+.hint-text {
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+.decor-section {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 18px 0 14px;
+  /* 取消独立滚动条：诗句区随 body 全局滚动，高度由内容决定 */
+}
+
+.decor-verse {
+  margin: auto 0;
+  font-size: 34px;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  color: rgba(43, 43, 43, 0.55);
+  white-space: nowrap;
+}
+
+/* ---- 逐字平仄标注（类似拼音标注，逐字对齐） ---- */
+.annotated-poem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+/* 诗题：纯静态展示，不参与点击、拖拽、平仄标注与结构校验 */
+.poem-display-title {
+  margin: 0 0 10px;
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  text-align: center;
+  cursor: default;
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.annotated-line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex-wrap: nowrap;
+  line-height: 1;
+}
+
+/* 主界面选句悬停：伪元素覆盖层过渡 opacity，不重绘背景，扫过时更跟手 */
+.view-main .annotated-line {
+  cursor: pointer;
+  border-radius: 3px;
+  position: relative;
+  isolation: isolate;
+}
+
+.view-main .annotated-line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--az-highlight-bg);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+  transition: opacity 220ms var(--ease-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .view-main .annotated-line:hover::before {
+    opacity: 1;
+    transition-duration: 160ms;
+  }
+}
+
+.az-char {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 2.1em;
+}
+
+.az-pz {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--seal);
+  font-family: "Songti SC", "SimSun", serif;
+}
+
+/* 未手动指定的多音字：淡墨色「多」，与已判定的朱色平仄区分 */
+.az-pz.is-poly {
+  color: var(--ink-light);
+}
+
+/* 手动指定读音：朱色平仄右上角一个小圆点，提示「这是你指定的」 */
+.az-pz.is-manual {
+  position: relative;
+  font-weight: 500;
+}
+
+.az-pz.is-manual::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--seal);
+}
+
+.az-glyph {
+  font-size: 26px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.az-punct {
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--ink);
+  padding: 0 1px;
+  align-self: flex-end;
+}
+
+/* 主界面诗句下方悬停提示：淡墨小字，提示可点击进入修改页 */
+.az-hover-hint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-light);
+  text-align: center;
+}
+
+/* 多音字说明小字：主界面标注下方 / 修改页平仄模块下方 */
+.az-poly-note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-light);
+  text-align: center;
+}
+
+.result-section {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  border-top: 1px solid var(--ink-faint);
+  padding-top: 14px;
+}
+
+.result-scroll {
+  /* 取消结果区独立滚动条：内容自然撑高，随 body 一起滚动 */
+  padding-right: 8px;
+}
+
+.result-content {
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.result-placeholder {
+  margin: 0;
+  color: var(--ink-light);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* 结构校验失败提示：朱色左边线，醒目但不刺眼 */
+.result-structure-error {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--seal);
+  background: rgba(155, 61, 50, 0.06);
+  border-left: 3px solid var(--seal);
+}
+
+/* 连写引导：跟在结构错误框下，淡墨小字给出可操作建议 */
+.result-title-hint {
+  margin: 6px 0 0 14px;
+  padding-left: 10px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-light);
+  border-left: 2px solid var(--ink-faint);
+}
+
+/* ---- 格律规则检测区块 ---- */
+.rules-block {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ink-faint);
+}
+
+.rules-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+}
+
+.rules-structure {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-light);
+}
+
+.rules-row {
+  margin-bottom: 12px;
+}
+
+.rules-row-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.rules-name {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.rules-badge {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1.6;
+  padding: 0 8px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+}
+
+.rules-badge-pass {
+  color: var(--ink-light);
+  border-color: rgba(43, 43, 43, 0.25);
+  background: rgba(43, 43, 43, 0.04);
+}
+
+.rules-badge-fail {
+  color: var(--seal);
+  border-color: rgba(155, 61, 50, 0.5);
+  background: rgba(155, 61, 50, 0.08);
+}
+
+.rules-badge-unknown {
+  color: var(--ink-light);
+  border-color: rgba(43, 43, 43, 0.18);
+  border-style: dashed;
+  background: transparent;
+}
+
+.rules-badge-skip {
+  color: var(--ink-light);
+  border-color: rgba(43, 43, 43, 0.15);
+  background: transparent;
+}
+
+/* 可能判定：未定字按边界推导后结论不唯一，用赭石色区别于违规/未判定 */
+.rules-badge-maybe {
+  color: #8a6732;
+  border-color: rgba(138, 103, 50, 0.5);
+  background: rgba(138, 103, 50, 0.08);
+}
+
+/* 押韵卡右侧扣减标记：与违规徽章同色，一眼看到减了多少 */
+.rules-cut {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--seal);
+}
+
+/* 规则卡折叠：触发器只包名称与箭头，ⓘ/徽章/扣减标记保持兄弟节点 */
+.rules-acc-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  line-height: 1.4;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.rules-acc-trigger:focus-visible {
+  outline: 1px solid var(--seal);
+  outline-offset: 2px;
+}
+
+.rules-chevron {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--ink-light);
+  transform: rotate(-90deg);
+  transition: transform 0.18s ease;
+}
+
+.rules-row.is-open .rules-chevron { transform: rotate(0deg); }
+.rules-notes[hidden] { display: none; }
+
+@media (max-width: 640px) {
+  .rules-acc-trigger { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rules-chevron { transition: none; }
+}
+
+.rules-notes {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.rules-notes li {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--ink-light);
+}
+
+.rules-foot {
+  margin: 10px 0 0;
+  font-size: 11px;
+  color: var(--ink-light);
+}
+
+/* 多音字提示：淡赭底、朱色左边线，与规则结论区分开 */
+.rules-poly {
+  margin: 14px 0 8px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--seal);
+  background: rgba(138, 103, 50, 0.06);
+}
+
+.rules-poly-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--seal);
+  margin-bottom: 4px;
+}
+
+.rules-poly-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.rules-poly-list li {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--ink-light);
+}
+
+.result-grade {
+  margin: 0 0 6px;
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  color: var(--seal);
+}
+
+/* 分数下方免责声明：与规则区脚注、多音字说明同一套淡墨小字体系 */
+.result-disclaimer {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink-light);
+}
+.result-rhyme-note {
+  margin: 0 0 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink-light);
+}
+.result-rhyme-note .tip-icon { margin-left: 2px; }
+
+/* 诗魂赏析预留位：与结果内容同级，不会被 resultContent.innerHTML 清空 */
+.soul-appreciation {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--ink-faint);
+}
+/* 未接入 AI 赏析时容器为空：连分隔线一起隐藏，写入内容后自动恢复 */
+.soul-appreciation:empty { display: none; }
+
+.soul-placeholder {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  letter-spacing: 0.08em;
+  color: var(--ink-light);
+  text-align: center;
+}
+
+/* 修改页返回后的重新评分反馈：分数跳动 + 「刚刚更新」标签 + 变动值 */
+@keyframes scorePulse {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.22); }
+  65%  { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+
+@keyframes badgeFade {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.result-grade.is-updated .score-value {
+  display: inline-block;
+  animation: scorePulse 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.update-badge {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 7px;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--paper);
+  background: var(--seal);
+  border-radius: 2px;
+  vertical-align: middle;
+  animation: badgeFade 320ms ease-out;
+}
+
+.score-delta {
+  margin-left: 8px;
+  font-size: 14px;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+
+/* 分数升用朱色、降用青绿，与中文语境「涨红跌绿」一致 */
+.score-delta.is-up   { color: #a82828; }
+.score-delta.is-down { color: #2f6b3c; }
+.score-delta.is-flat { color: var(--ink-light); font-size: 12px; }
+
+.result-change {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--seal);
+  line-height: 1.7;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-grade.is-updated .score-value,
+  .update-badge { animation: none; }
+}
+
+.result-summary {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+/* ---- 平仄出入：逐条成行的列表，超 6 条折叠 ---- */
+.pz-block {
+  margin: 0 0 10px;
+}
+
+.pz-title {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+.pz-list {
+  margin: 0;
+  padding-left: 16px;
+  list-style: none;
+}
+
+.pz-list li {
+  font-size: 12px;
+  line-height: 1.9;
+  color: var(--ink-light);
+  overflow-wrap: break-word;
+}
+
+/* 折叠态：第 7 条起默认隐藏，点「展开更多」后移除 is-collapsed 即可全部显示 */
+.pz-list.is-collapsed .pz-extra {
+  display: none;
+}
+
+.pz-more {
+  display: inline-block;
+  margin: 4px 0 0 16px;
+  padding: 0;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--seal);
+  background: none;
+  border: none;
+  border-bottom: 1px dashed var(--seal);
+  cursor: pointer;
+}
+
+.pz-more:hover {
+  opacity: 0.75;
+}
+
+.pz-foot {
+  margin: 4px 0 0 16px;
+  font-size: 11px;
+  color: var(--ink-light);
+}
+
+/* ---- 修改页 ---- */
+.edit-header {
+  flex-shrink: 0;
+  margin-bottom: 8px;
+}
+
+.edit-poem-section {
+  flex-shrink: 0;
+  padding: 14px 0 10px;
+  border-bottom: 1px solid var(--ink-faint);
+}
+
+/* 修改页中主句可点，字也可点；长按拖拽时禁止浏览器默认文本选中（蓝色选区） */
+.view-edit .annotated-line {
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.view-edit .az-char {
+  cursor: pointer;
+  border-radius: 2px;
+  position: relative;
+  isolation: isolate;
+}
+
+.view-edit .az-char::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--az-highlight-bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms var(--ease-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .view-edit .az-char:hover::before {
+    opacity: 1;
+    transition-duration: 160ms;
+  }
+}
+
+.view-edit .az-char.is-selected::before {
+  opacity: 1;
+}
+
+/* 批次③：拖拽换位 */
+.drag-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-light);
+  text-align: center;
+}
+
+/* 触摸拖动时阻止页面跟着滚；同时禁选，避免长按带出蓝色选区 */
+.view-edit .az-char {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 原位置留影：占位不塌陷，淡朱虚线框提示"这个字被拿起来了" */
+.view-edit .az-char.is-ghost-source {
+  opacity: 0.35;
+  outline: 1px dashed var(--seal);
+  outline-offset: 1px;
+  background: transparent;
+}
+
+.view-edit .az-char.is-ghost-source::before {
+  opacity: 0;
+}
+
+/* 拖拽浮层：外层只做 translate3d，内层做缩放/淡出，动画互不干扰。
+ * 影子节点整体禁选，避免克隆出的平仄/字带出蓝色选区或焦点框。 */
+.drag-float {
+  will-change: transform;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.drag-float-inner span {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.drag-float-inner {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  width: 2.1em;
+  background: var(--paper);
+  border: 1px solid var(--seal);
+  border-radius: 2px;
+  box-shadow: 0 4px 12px rgba(43, 43, 43, 0.18);
+  will-change: transform, opacity;
+}
+
+/* 目标插入位：一条覆盖"平仄+字"高度的朱色竖线，语义是"插到这里" */
+.drag-insert-line {
+  width: 2px;
+  background: var(--seal);
+  box-shadow: 0 0 5px rgba(168, 42, 42, 0.4);
+  pointer-events: none;
+  z-index: 9998;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view-edit .az-char { transition: none; }
+  .view-main .annotated-line::before,
+  .view-edit .az-char::before { transition: none; }
+}
+
+.edit-analysis-section {
+  flex-shrink: 0;
+  padding: 12px 0 6px;
+}
+
+.edit-expected, .edit-current {
+  margin: 0 0 4px;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.edit-expected strong, .edit-current strong {
+  color: var(--seal);
+  font-weight: 500;
+}
+
+/* 古体无应然谱：用淡墨斜体提示替代「应然平仄」 */
+.edit-expected.is-note {
+  color: var(--ink-light);
+  font-style: italic;
+}
+
+.edit-candidate-section {
+  flex: 0 0 auto;
+  padding: 8px 0;
+  /* 与主页面一致：候选区不再独立滚动，随 body 全局滚动 */
+}
+
+/* 多音字手动指定：位于修改面板最上方，朱色描边突出显示 */
+.reading-switch {
+  border: 1px solid rgba(160, 62, 42, 0.35);
+  border-left: 3px solid var(--seal);
+  border-radius: 3px;
+  background: rgba(160, 62, 42, 0.05);
+  padding: 10px 14px 12px;
+  margin: 0 0 14px;
+}
+
+.reading-switch[hidden] { display: none; }
+
+.reading-switch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.reading-switch-label {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.reading-reset {
+  border: none;
+  background: transparent;
+  color: var(--ink-light);
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+}
+
+.reading-reset[hidden] { display: none; }
+
+.reading-switch-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.reading-btn {
+  flex: 0 0 auto;
+  min-width: 92px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--ink-light);
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid var(--ink-faint);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.reading-btn:hover { border-color: var(--seal); }
+
+.reading-btn.is-active {
+  color: #fff;
+  background: var(--seal);
+  border-color: var(--seal);
+}
+
+/* 跨韵部多音字：在同一处选择这首诗要用的韵部 */
+.rhyme-group-switch {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(155, 61, 50, 0.24);
+}
+.rhyme-group-switch[hidden] { display: none; }
+.rhyme-group-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink-light);
+}
+.rhyme-group-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.rhyme-group-btn {
+  min-width: 72px;
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--ink-light);
+  background: rgba(255, 255, 255, 0.4);
+  border: 1px solid var(--ink-faint);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.rhyme-group-btn:hover { border-color: var(--seal); }
+.rhyme-group-btn.is-active {
+  color: #fff;
+  background: var(--seal);
+  border-color: var(--seal);
+}
+
+.reading-switch-tip {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ink-light);
+}
+
+/* 批次④：自定义换字分析区块（位于单字/词组按钮上方） */
+.custom-analysis {
+  border: 1px solid var(--ink-faint);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 10px 14px 12px;
+  margin: 0 0 14px;
+}
+
+.custom-status {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-light);
+}
+
+.custom-status.is-active {
+  color: var(--seal);
+}
+
+.custom-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.custom-input-label {
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.custom-char {
+  width: 2.6em;
+  height: 2em;
+  text-align: center;
+  font-family: inherit;
+  font-size: 20px;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.55);
+  border: 1px solid rgba(43, 43, 43, 0.22);
+  border-radius: 2px;
+  outline: none;
+  /* 输入框保留选区与复制能力 */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.custom-char:focus {
+  border-color: var(--seal);
+}
+
+.custom-char:disabled {
+  background: rgba(43, 43, 43, 0.04);
+  color: var(--ink-light);
+  cursor: not-allowed;
+}
+
+.custom-apply {
+  flex-shrink: 0;
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--paper);
+  background: var(--seal);
+  border: 1px solid var(--seal);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.custom-apply:disabled {
+  background: rgba(43, 43, 43, 0.06);
+  border-color: rgba(43, 43, 43, 0.18);
+  color: var(--ink-light);
+  cursor: not-allowed;
+}
+
+.custom-apply:not(:disabled):hover {
+  transform: translateY(-1px);
+  opacity: 0.9;
+}
+
+.custom-tip {
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+.custom-result {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.custom-result:empty {
+  display: none;
+}
+
+.custom-result-head {
+  margin: 0 0 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed var(--ink-faint);
+}
+
+.custom-result-head .is-fit {
+  color: #2f6b3c;
+}
+
+.custom-result-head .is-unfit {
+  color: var(--seal);
+}
+
+.custom-rule-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.custom-rule-name {
+  min-width: 4em;
+  color: var(--ink);
+}
+
+.custom-rule-status {
+  font-weight: 500;
+}
+
+.custom-rule-status.is-new-fail {
+  color: var(--seal);
+}
+
+.custom-rule-status.is-pass {
+  color: #2f6b3c;
+}
+
+.custom-rule-status.is-unknown {
+  color: var(--ink-light);
+}
+
+.custom-rule-note {
+  color: var(--ink-light);
+  font-size: 12px;
+}
+
+.mode-switch {
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  margin: 0 0 12px;
+}
+
+.mode-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid rgba(43, 43, 43, 0.25);
+  border-radius: 0;
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  padding: 4px 20px;
+  color: var(--ink-light);
+  cursor: pointer;
+}
+
+.mode-btn + .mode-btn {
+  border-left: none;
+}
+
+.mode-btn.is-active {
+  background: rgba(43, 43, 43, 0.86);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.candidate-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+.candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.candidate-group + .candidate-group .candidate-group-label {
+  border-left-color: rgba(43, 43, 43, 0.15);
+}
+
+.candidate-group-label {
+  margin: 0 0 8px;
+  padding-left: 9px;
+  border-left: 2px solid rgba(43, 43, 43, 0.28);
+  font-size: 12px;
+  color: var(--ink-light);
+}
+
+.candidate-group-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.candidate-item {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(43, 43, 43, 0.25);
+  border-radius: 2px;
+  padding: 6px 14px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.candidate-item.is-preferred {
+  background: rgba(43, 43, 43, 0.06);
+}
+
+/* 同平仄参考字：与同义词做轻量视觉区分，不刺眼、保持水墨风 */
+.candidate-item.is-tone-ref {
+  border-style: dashed;
+  color: var(--ink-light);
+}
+
+.candidate-item.is-tone-ref .cand-pz {
+  color: var(--ink-light);
+}
+
+.cand-tone-ref-tag {
+  font-size: 10px;
+  color: var(--ink-faint);
+  margin-left: 5px;
+  letter-spacing: 0.05em;
+}
+
+.candidate-item:hover {
+  background: rgba(155, 61, 50, 0.10);
+  border-color: var(--seal);
+}
+
+.candidate-item .cand-pz {
+  font-size: 11px;
+  color: var(--seal);
+  margin-left: 4px;
+}
+
+.candidate-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-light);
+}
+
+/* ---- 四档分级：同义候选区 / 格律参考字区 严格分区 ---- */
+.candidate-section {
+  padding: 10px 12px 12px;
+  border-radius: 3px;
+}
+
+/* 同义参考候选区：墨色细框，浅宣纸底 */
+.candidate-section-syn {
+  border: 1px solid rgba(43, 43, 43, 0.18);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* 格律参考字区：朱印色虚线框 + 极淡朱底，与同义区显著区分 */
+.candidate-section-rhythm {
+  margin-top: 14px;
+  border: 1px dashed rgba(155, 61, 50, 0.5);
+  background: rgba(155, 61, 50, 0.05);
+}
+
+.candidate-section-title {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.candidate-section-syn .candidate-section-title {
+  color: var(--ink);
+}
+
+.candidate-section-rhythm .candidate-section-title {
+  color: var(--seal);
+}
+
+/* 格律参考字按钮：朱色虚线描边，绝不与同义词混排 */
+.candidate-item.is-rhythm-ref {
+  border: 1px dashed rgba(155, 61, 50, 0.55);
+  color: var(--seal);
+  background: rgba(155, 61, 50, 0.06);
+}
+
+.candidate-item.is-rhythm-ref .cand-pz {
+  color: var(--seal);
+}
+
+/* 档位提示 */
+.candidate-note {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.candidate-note-mild {
+  color: var(--ink-light);
+}
+
+.candidate-note-alert {
+  color: var(--seal);
+  font-weight: 500;
+}
+
+.edit-action-row {
+  flex-shrink: 0;
+  text-align: center;
+  padding-top: 10px;
+  border-top: 1px solid var(--ink-faint);
+}
+
+/* ---- 选择行：诗体与格律谱下拉左边界齐平、整行居中 ---- */
+.pattern-row {
+  justify-content: center;
+  padding-left: 0;
+}
+
+.input-section .form-row:not(.title-row) .field-label {
+  min-width: 4.2em;
+  text-align: right;
+}
+
+/* 原生 select 只作数据源，视觉让位给水墨自定义层 */
+.ink-native-select {
+  display: none;
+}
+
+.ink-dd {
+  position: relative;
+  flex: 0 0 auto;
+  font-size: 14px;
+}
+
+.ink-dd-trigger {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 208px;
+  min-height: 30px;
+  padding: 5px 26px 6px 12px;
+  background: rgba(245, 239, 224, 0.5);
+  border: 1px solid rgba(43, 43, 43, 0.28);
+  border-radius: 3px;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 220ms ease, box-shadow 260ms ease;
+}
+
+/* 水墨晕染：悬停 / 选中时由中心向外化开，收起时缓缓退回 */
+.ink-dd-trigger::before,
+.ink-dd-option::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: 220%;
+  height: 340%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(43, 43, 43, 0.16) 0%, rgba(43, 43, 43, 0.08) 38%, rgba(43, 43, 43, 0) 72%);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.45);
+  transition: opacity 320ms ease,
+              transform 480ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  pointer-events: none;
+}
+
+.ink-dd-trigger:hover,
+.ink-dd.is-open .ink-dd-trigger {
+  border-color: rgba(155, 61, 50, 0.45);
+  box-shadow: 0 1px 8px rgba(43, 43, 43, 0.08);
+}
+
+.ink-dd-trigger:hover::before,
+.ink-dd.is-open .ink-dd-trigger::before,
+.ink-dd-option:hover::before,
+.ink-dd-option:focus::before,
+.ink-dd-option.is-selected::before {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.ink-dd-value {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ink-dd-arrow {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -5px;
+  border-right: 1px solid var(--ink-light);
+  border-bottom: 1px solid var(--ink-light);
+  transform: rotate(45deg);
+  transition: transform 340ms cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 220ms ease;
+}
+
+.ink-dd.is-open .ink-dd-arrow {
+  margin-top: -2px;
+  border-color: var(--seal);
+  transform: rotate(225deg);
+}
+
+.ink-dd-menu {
+  position: absolute;
+  z-index: 60;
+  left: 0;
+  top: calc(100% + 5px);
+  width: 100%;
+  /* 词谱等长列表限高：超出滚动，避免下拉占满整屏 */
+  max-height: 250px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: rgba(250, 246, 235, 0.98);
+  border: 1px solid rgba(43, 43, 43, 0.18);
+  border-radius: 4px;
+  box-shadow: 0 10px 26px rgba(43, 43, 43, 0.14), 0 1px 3px rgba(43, 43, 43, 0.08);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.92);
+  transform-origin: top center;
+  pointer-events: none;
+  transition: opacity 180ms ease,
+              transform 340ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.ink-dd.is-open .ink-dd-menu {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.ink-dd-option {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 7px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  border-radius: 2px;
+  cursor: pointer;
+  outline: none;
+  transition: color 200ms ease;
+}
+
+.ink-dd-option:hover,
+.ink-dd-option:focus,
+.ink-dd-option.is-selected {
+  color: var(--seal);
+}
+
+.ink-dd-option.is-selected {
+  font-weight: 600;
+}
+
+.ink-dd-option.is-selected::after {
+  content: '✓';
+  float: right;
+  color: var(--seal);
+  font-size: 12px;
+}
+
+/* 平仄出入正上方的选谱提示：自动 / 手动两种口径 */
+.pattern-hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-light);
+}
+
+.pattern-hint .tip-icon {
+  margin-left: 2px;
+  margin-right: 1px;
+}
+
+/* ---- 平仄出入分层：可不论位标灰单列，不减格律完整度 ---- */
+.pz-subtitle {
+  margin: 6px 0 2px;
+  font-size: 11px;
+  color: var(--ink-light);
+}
+
+.pz-list.pz-relaxed-list li.pz-relaxed-item {
+  color: var(--ink-light);
+  opacity: 0.72;
+}
+
+.pz-relaxed-item .tip-icon {
+  margin-left: 6px;
+}
+
+/* ---- 微科普 Tooltip：ⓘ 图标 + 宣纸色浮层 + Q 弹动画 ---- */
+.tip-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-left: 4px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ink-light);
+  border: 1px solid rgba(111, 106, 96, 0.45);
+  border-radius: 50%;
+  cursor: help;
+  vertical-align: middle;
+  transition: color 160ms ease, border-color 160ms ease, transform 220ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tip-icon:hover,
+.tip-icon:focus,
+.tip-icon.is-active {
+  color: var(--seal);
+  border-color: var(--seal);
+  outline: none;
+  transform: scale(1.18);
+}
+
+.tip-pop {
+  position: fixed;
+  z-index: 9999;
+  left: 8px;
+  top: 8px;
+  max-width: 290px;
+  min-width: 190px;
+  padding: 10px 12px 11px;
+  background: rgba(250, 246, 235, 0.96);
+  border: 1px solid rgba(111, 106, 96, 0.28);
+  border-radius: 5px;
+  box-shadow: 0 6px 20px rgba(43, 43, 43, 0.16), 0 1px 3px rgba(43, 43, 43, 0.08);
+  color: var(--ink);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px) scale(0.82);
+  transform-origin: center bottom;
+  transition: opacity 180ms ease,
+              transform 320ms cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.tip-pop.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* 点击定格时允许选中文字，方便复制术语解释 */
+.tip-pop.is-pinned {
+  pointer-events: auto;
+  border-color: rgba(155, 61, 50, 0.4);
+}
+
+.tip-pop-title {
+  margin-bottom: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--seal);
+  letter-spacing: 0.04em;
+}
+
+.tip-pop-body {
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+
+.tip-pop-body .tip-line {
+  margin: 0 0 3px;
+}
+
+.tip-pop-body .tip-line:last-child {
+  margin-bottom: 0;
+}
+
+.tip-pop-body .tip-label {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* 一句话简述下方的详情入口：点击定格后才可点击，跳转知识库对应章节 */
+.tip-pop .tip-detail {
+  display: none;
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 0 0;
+  border: none;
+  border-top: 1px solid rgba(111, 106, 96, 0.2);
+  background: transparent;
+  color: var(--seal);
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-align: left;
+  cursor: pointer;
+}
+.tip-pop .tip-detail:hover { text-decoration: underline; }
+.tip-pop .tip-detail:focus-visible { outline: 1px solid var(--seal); outline-offset: 2px; }
