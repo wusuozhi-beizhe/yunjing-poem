@@ -3858,38 +3858,17 @@
       <h1 class="vtitle">韵镜诗词</h1>
       <div class="hairline" aria-hidden="true"></div>
 
-      <label class="field">
-        <span class="field-label">账号</span>
-        <span class="frame">
-          <i class="corner corner-tl" aria-hidden="true"></i>
-          <i class="corner corner-br" aria-hidden="true"></i>
-          <input id="login-user" type="text" placeholder="请输入账号" autocomplete="username" spellcheck="false">
-        </span>
-      </label>
-      <label class="field">
-        <span class="field-label">密码</span>
-        <span class="frame">
-          <i class="corner corner-tl" aria-hidden="true"></i>
-          <i class="corner corner-br" aria-hidden="true"></i>
-          <input id="login-pass" type="password" placeholder="请输入密码" autocomplete="current-password">
-        </span>
-      </label>
-
-      <p class="login-error" id="login-error" aria-live="polite"></p>
-      <button class="ink-btn" id="login-btn" type="button"><span>登录（入卷）</span></button>
-      <p class="login-foot">纯前端演示 · 账号密码非空即可入卷</p>
+<p class="login-foot">以格律为尺 · 以神韵为魂</p>
+      <button class="ink-btn" id="login-btn" type="button"><span>直接入卷</span></button>
+      <p class="login-foot">无需注册 · 点击即入</p>
     </div>
   </div>
 
   <script>
 (function () {
   'use strict';
-  var body = document.body;
-  var user = document.getElementById('login-user');
-  var pass = document.getElementById('login-pass');
+var body = document.body;
   var btn = document.getElementById('login-btn');
-  var err = document.getElementById('login-error');
-  var card = document.getElementById('login-card');
   var targetX = 0, targetY = 0, curX = 0, curY = 0;
   var parallaxOn = false;
   var layers = [].slice.call(document.querySelectorAll('[data-depth]'));
@@ -3915,24 +3894,19 @@
     window.requestAnimationFrame(tick);
   }
   window.requestAnimationFrame(tick);
+/* 参赛版：去掉账号密码校验，单击「直接入卷」即进入主菜单 */
+  var entered = false;
   function enter() {
-    if (!user.value.trim() || !pass.value.trim()) {
-      err.textContent = '请填写账号与密码，方可入卷。';
-      card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-      return;
-    }
-    err.textContent = '';
+    if (entered) return;
+    entered = true;
     body.classList.add('s-entering');
     window.setTimeout(function () { body.classList.add('s-entered'); }, 220);
     window.setTimeout(function () { parallaxOn = true; }, 1800);
-    // 登录后立即使视图可见（单文档无 iframe ready）
+    // 入卷后立即使视图可见（单文档无 iframe ready）
     var panel = document.getElementById('glass-panel');
     if (panel) panel.classList.add('ready');
   }
-  btn.addEventListener('click', enter);
-  [user, pass].forEach(function (el) {
-    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') enter(); });
-  });
+  if (btn) btn.addEventListener('click', enter);
 })();
 </script>
 <script src="assets/js/data.js"></script>
