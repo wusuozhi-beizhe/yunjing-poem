@@ -2615,12 +2615,14 @@
 
 @media (max-width: 620px) {
 
-#view-knowledge .k-app { display: flex; }
+#view-knowledge .k-app { display: flex; position: relative; }
+
+#view-knowledge .k-app.side-open { overflow: hidden; }
 
 #view-knowledge .k-side {
-        position: fixed; left: -103%; top: 0; bottom: 0;
+        position: absolute; left: -103%; top: 0; bottom: 0;
         width: min(82vw, 290px); flex-basis: auto;
-        height: 100dvh; max-height: 100dvh;
+        height: 100%; max-height: 100%;
         touch-action: pan-y;
         transition: left 280ms var(--ease);
         box-shadow: 6px 0 24px rgba(43, 43, 43, 0.12);
@@ -2629,13 +2631,13 @@
 #view-knowledge .k-app.side-open .k-side { left: 0; }
 
 #view-knowledge .k-app.side-open .k-mask {
-        display: block; position: fixed; inset: 0;
-        background: rgba(43,43,43,0.2); z-index: 4;
+        display: block; position: absolute; inset: 0;
+        background: rgba(43, 43, 43, 0.2); z-index: 4;
       }
 
 #view-knowledge .k-app.side-collapsed .k-side {
         width: min(82vw, 290px); padding: 20px 13px 18px;
-        height: 100dvh; max-height: 100dvh;
+        height: 100%; max-height: 100%;
         overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
       }
 
@@ -2974,12 +2976,14 @@
 
 @media (max-width: 620px) {
 
-#view-about .a-app { display: flex; }
+#view-about .a-app { display: flex; position: relative; }
+
+#view-about .a-app.side-open { overflow: hidden; }
 
 #view-about .a-side {
-        position: fixed; left: -103%; top: 0; bottom: 0;
+        position: absolute; left: -103%; top: 0; bottom: 0;
         width: min(82vw, 290px); flex-basis: auto;
-        height: 100dvh; max-height: 100dvh;
+        height: 100%; max-height: 100%;
         touch-action: pan-y;
         transition: left 280ms var(--ease);
         box-shadow: 6px 0 24px rgba(43, 43, 43, 0.12);
@@ -2988,13 +2992,13 @@
 #view-about .a-app.side-open .a-side { left: 0; }
 
 #view-about .a-app.side-open .a-mask {
-        display: block; position: fixed; inset: 0;
+        display: block; position: absolute; inset: 0;
         background: rgba(43, 43, 43, 0.2); z-index: 4;
       }
 
 #view-about .a-app.side-collapsed .a-side {
         width: min(82vw, 290px); padding: 20px 13px 18px;
-        height: 100dvh; max-height: 100dvh;
+        height: 100%; max-height: 100%;
         overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
       }
 
