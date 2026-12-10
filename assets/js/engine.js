@@ -1168,23 +1168,27 @@
     return finish({ ok: true, message: '', charCounts: counts });
   }
 
-  /* 古体押韵判定（宽松口径）：偶句押韵 + 段落起句换韵 + 同韵系通押。
-   * 按偶句韵脚切分为若干「韵段」，韵系变化视为换韵（合法，不减格律完整度）。
-   * 未收字/韵表查无：未判定、不减格律完整度。仄声韵合法，tone 仅展示不判合规。 */
+  /* 古体押韵判定（宽松口径）：偶句押韵 + 换韵须成段 + 同韵系通押。
+   * 1) 韵脚位只取偶句；奇句不强制入韵，也不计入「押韵未判定」。
+   * 2) 换韵合法，但须成段：按韵键累计韵脚数，只出现一次的韵键记「孤韵」。
+   * 3) 孤韵 1 处（一次起韵/换韵）不减；2 处起每处 -10%；每个韵脚各押一韵判「未成韵」，押韵不计分。
+   * 4) 未收字/韵表查无：未判定、不减格律完整度。仄声韵合法，tone 仅展示不判合规。 */
   function guEvaluateRhyme(lines, rhymeSystem) {
-    var groups = [], raw = [], unknownCount = 0, cutCount = 0, cutDetails = [], switchCount = 0;
-    var rhymeChars = [];
+    var groups = [], raw = [], unknownCount = 0, whiteFootUnknown = 0;
+    var cutCount = 0, cutDetails = [], switchCount = 0;
+    var rhymeChars = [], keyStat = {}, keyFirstIdx = {}, keyOrder = [];
     var group = null;
     lines.forEach(function (line, idx) {
       var chars = stripPunctuation(line).split('');
       if (!chars.length) return;
       var isEven = (idx % 2 === 1); // 偶句（0 基奇数）为常规韵脚位
       var last = chars[chars.length - 1];
-      var info = Data.lookupChar(last);
+      var info = Data.lookupChar(last, rhymeSystem); // 与 guFinalKey 同韵谱，避免平水/新韵错位
       var key = guFinalKey(last, rhymeSystem);
       var entry = { idx: idx, ch: last, even: isEven, valid: false };
       if (!info || !info.已知 || !key) {
-        unknownCount++;
+        if (isEven) unknownCount++;
+        else whiteFootUnknown++; // 奇句非韵脚位：只留记录，不算「押韵未判定」
         raw.push(entry);
         return; // 未判定不减格律完整度
       }
@@ -1192,30 +1196,44 @@
       raw.push(entry);
       if (!isEven) return; // 奇句不强制入韵（古体首句可入韵，按宽松口径不校验）
       rhymeChars.push(last);
-      if (isEven) {
-        if (!group || group.key !== key) {
-          // 新韵段（段落起句或换韵）：立为基准，不减格律完整度
-          if (group && group.key !== key) switchCount++;
-          group = { key: key, start: idx, chars: [last] };
-          groups.push(group);
-        } else {
-          group.chars.push(last);
-        }
+      // 跨段累计同键韵脚数：与连续韵段互补，用于识别回串韵与「未成韵」
+      if (keyStat[key] === undefined) { keyStat[key] = 0; keyFirstIdx[key] = idx; keyOrder.push(key); }
+      keyStat[key]++;
+      if (!group || group.key !== key) {
+        // 新韵段（段落起句或换韵）
+        if (group && group.key !== key) switchCount++;
+        group = { key: key, start: idx, chars: [last] };
+        groups.push(group);
+      } else {
+        group.chars.push(last);
       }
     });
-    // 孤韵提示：换韵段仅 1 个韵脚——古体允许，仅作提示、不减格律完整度（宽松口径）
-    groups.forEach(function (g) {
-      if (g.chars.length === 1 && groups.length > 1) {
-        cutDetails.push('第' + (g.start + 1) + '句「' + g.chars[0] + '」单独成韵，古体允许换韵，建议与相邻句通押');
+    // 成韵下限：换韵须成段，孤韵每处 -10%；全篇无一成对押韵判「未成韵」
+    var loneKeys = keyOrder.filter(function (k) { return keyStat[k] === 1; });
+    var positionCount = rhymeChars.length;
+    if (positionCount >= 2) {
+      if (loneKeys.length >= positionCount) {
+        cutCount = 5; // 押韵 50 分全扣
+        cutDetails.push('【未成韵】' + positionCount + ' 个偶句韵脚分属 ' + loneKeys.length +
+          ' 个不同韵部，没有任何两个韵脚同韵。古体可换韵，但换韵须成段通押；' +
+          '当前每个韵脚各押一韵，已属不押韵，押韵一项不计分。');
+      } else if (loneKeys.length >= 2) {
+        cutCount = loneKeys.length - 1;
+        cutDetails.push('【孤韵 ' + loneKeys.length + ' 处】' +
+          loneKeys.map(function (k) {
+            return '第' + (keyFirstIdx[k] + 1) + '句起的「' + k + '」韵';
+          }).join('、') +
+          '各只有 1 个韵脚、未与相邻句通押。换韵须成段（每段至少 2 个韵脚），自第 2 处孤韵起每处减 10%。');
       }
-    });
+    }
     return {
       score: 10,
       groups: groups.map(function (g) { return { key: g.key, startLine: g.start + 1, rhymeChars: g.chars.slice() }; }),
       groupCount: groups.length, switchCount: switchCount,
       rhymeChars: rhymeChars, raw: raw,
       cutCount: cutCount, cutDetails: cutDetails,
-      unknownCount: unknownCount
+      unknownCount: unknownCount, whiteFootUnknown: whiteFootUnknown,
+      loneKeyCount: loneKeys.length
     };
   }
 
@@ -1241,11 +1259,12 @@
   }
 
   /* 古体通用诗病：复用 PoeticFaults 的重字/合掌/连韵结果（不取撞韵/挤韵/三仄尾）。
-   * 计数统一读 c.counts.total——poetic-faults.js 从未提供 c.count 字段。 */
+   * 计数：合掌在 counts.suspect（只报疑似、不减分），其余项在 counts.total。
+   * 古体联对不严格，合掌按「上下句等长」自适应比对；杂言句式不齐时自然跳过。 */
   function guEvaluateFaults(lines, formId, rhymeSystem) {
     var result = { chongzi: 0, hezhangSuspect: 0, lianyun: 0, details: [], rhymeLineIndices: [] };
     if (!global.PoeticFaults || !global.PoeticFaults.detect) return result;
-    var charCount = GU_EXPECT[formId] || 7;
+    var charCount = GU_EXPECT[formId] || 0; // 0 = 不定长（杂言），由诗病模块按上下句等长判定
     var idxs = guRhymeLineIndices(lines, rhymeSystem);
     result.rhymeLineIndices = idxs.slice();
     var fakePattern = {
@@ -1257,7 +1276,10 @@
       var picked = { chongzi: 1, lianyun: 1, hezhang: 1 };
       (det.checks || []).forEach(function (c) {
         if (!picked[c.key]) return;
-        var n = (c.counts && typeof c.counts.total === 'number') ? c.counts.total : (c.count || 0);
+        // 合掌只报疑似、不减分：计数落在 counts.suspect；其余项落在 counts.total
+        var n = (c.key === 'hezhang')
+          ? ((c.counts && typeof c.counts.suspect === 'number') ? c.counts.suspect : 0)
+          : ((c.counts && typeof c.counts.total === 'number') ? c.counts.total : (c.count || 0));
         if (c.key === 'chongzi') result.chongzi = n;
         if (c.key === 'hezhang') result.hezhangSuspect = n;
         if (c.key === 'lianyun') result.lianyun = n;
@@ -1288,7 +1310,7 @@
     var rhyme = guEvaluateRhyme(lines, rhymeSystem);
     var faults = guEvaluateFaults(lines, effectiveForm, rhymeSystem);
 
-    // 维度一：押韵 50（串韵每处 -10；未判定不减格律完整度）
+    // 维度一：押韵 50（孤韵每处 -10、未成韵全扣；未判定不减格律完整度）
     var ymCut = (rhyme.cutCount || 0) * 10;
     var ymFinal = Math.max(0, 50 - ymCut);
     // 维度二：齐言字数 20（结构已放行即满 20%）
@@ -1303,6 +1325,8 @@
       _status: 'ok',
       formId: effectiveForm, formName: typeName, track: 'guti', rhymeSystem: rhymeSystem,
       autoForm: formId === AUTO_FORM_VALUE,
+      // 自动识别时的体裁白名单快照：修改页重算按同一套规则重新识别
+      guAllowedForms: formId === AUTO_FORM_VALUE && allowed ? allowed.slice() : null,
       patternId: effectiveForm + '-kuan', patternName: '宽松口径（押韵+齐言+通用诗病）',
       lines: lines.slice(), annotated: annotated,
       scores: { A1: ymFinal, A2: gsFinal, A3: faultFinal, rhyme: ymFinal, structure: gsFinal, faults: faultFinal },

@@ -767,11 +767,14 @@
     });
     var rhymeNotes = (rhyme.cutDetails || []).slice();
     rhymeNotes.push('偶句押韵，共 ' + (rhyme.groupCount || 0) + ' 个韵段' +
-      ((rhyme.switchCount || 0) > 0 ? '、换韵 ' + rhyme.switchCount + ' 次（合法）' : '（一韵到底）') +
-      '；押韵按' + sysName + '核对' +
+      ((rhyme.switchCount || 0) > 0 ? '、换韵 ' + rhyme.switchCount + ' 次' : '（一韵到底）') +
+      '；换韵须成段通押（每段至少 2 个韵脚），押韵按' + sysName + '核对' +
       (sysName === '平水韵' ? '，邻韵按平水韵系同系通押' : '，严格查表、不按韵母近似') + '。');
     if (rhyme.unknownCount) {
-      rhymeNotes.push('押韵未判定 ' + rhyme.unknownCount + ' 处：韵脚字不在韵字表中，按口径不减格律完整度。');
+      rhymeNotes.push('偶句韵脚有 ' + rhyme.unknownCount + ' 个字不在韵字表中，记「未判定」、不减格律完整度。');
+    }
+    if (rhyme.whiteFootUnknown) {
+      rhymeNotes.push('另有 ' + rhyme.whiteFootUnknown + ' 个奇句句末字未收录；奇句不作韵脚位，不影响押韵判定。');
     }
 
     var faultNotes = (faults.details || []).slice();

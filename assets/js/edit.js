@@ -24,6 +24,21 @@
     return list[result.ci.formatIndex || 0] || list[0] || null;
   }
 
+  /* 古体重算入参：当初选「系统自动识别」的按 __auto__ 重新识别，
+   * 并把当时的体裁白名单一起带回，避免改字数后沿用旧体裁或放宽识别范围。 */
+  function guFormIdOf(base) {
+    if (!base) return null;
+    return (base.autoForm && Engine && Engine.AUTO_FORM_VALUE)
+      ? Engine.AUTO_FORM_VALUE : base.formId;
+  }
+
+  function guOptsOf(base) {
+    if (base && base.autoForm && base.guAllowedForms && base.guAllowedForms.length) {
+      return { allowedForms: base.guAllowedForms.slice() };
+    }
+    return {};
+  }
+
   /* 词谱字位 → 全局字序的句 / 列映射（与 ciBuildLines 同源） */
   function ciSlotMap(workLines, format) {
     if (!Engine || !Engine.ciBuildLines || !format) return null;
@@ -957,8 +972,9 @@
       var guPos = currentSpan ? currentSpan.startIndex : 0;
       if (guPos >= 0 && guPos < guArr.length) guArr[guPos] = ch;
       trialGu[currentLineIndex] = guArr.join('');
-      var guBase = Engine.guScore(workingLines.join('\n'), result.formId);
-      var guTrial = Engine.guScore(trialGu.join('\n'), result.formId);
+      var guForm = guFormIdOf(result), guOpts = guOptsOf(result);
+      var guBase = Engine.guScore(workingLines.join('\n'), guForm, guOpts);
+      var guTrial = Engine.guScore(trialGu.join('\n'), guForm, guOpts);
       if (guBase._status === 'ok' && guTrial._status === 'ok') {
         appendCompareRow(host, '押韵（含换韵）', '串韵 ' + guBase.rhyme.cutCount + ' 处',
           '串韵 ' + guTrial.rhyme.cutCount + ' 处', guTrial.rhyme.cutCount > guBase.rhyme.cutCount);
@@ -1198,7 +1214,8 @@
       };
     } else if (track === 'guti') {
       // 古体：按宽松口径重算押韵 / 齐言 / 通用诗病
-      rawScored = Engine.guScore(workingLines.join('\n'), base.formId, {});
+      // 自动识别体裁须按 __auto__ 重算，否则改字数后仍沿用旧体、误报格式错误
+      rawScored = Engine.guScore(workingLines.join('\n'), guFormIdOf(base), guOptsOf(base));
     } else {
       // 近体：自动谱随诗句改动重新四谱择优；手动谱则继续沿用用户指定
       var patternOpts = {};
@@ -1206,6 +1223,13 @@
         patternOpts.patternId = base.patternId;
       }
       rawScored = Engine.score(workingLines, base.formId, patternOpts);
+    }
+
+    // 改后不满足结构（如字数不齐）：不覆盖主界面结果，留在修改页提示
+    if (rawScored && rawScored._status === 'error') {
+      setHint('改后不满足结构要求，未提交：' +
+        String(rawScored.message || '').replace('【格式错误】', '') + '请继续调整，或撤回本次改动。');
+      return false;
     }
 
     var scored = Engine.arbitrate(rawScored);
@@ -1219,6 +1243,7 @@
       lines: workingLines.slice()
     });
     lastChangeNote = '';
+    return true;
   }
 
   /* 用户选定候选：只替换该字/词并停留在修改页；返回主界面时才统一重新计算完整度 */
@@ -1255,7 +1280,7 @@
   function resetAndBack() {
     cancelDrag();          // 返回前清理任何拖拽残留
     deactivateCustom();    // 离开修改页，分析区复位
-    commitWorkingLines();  // 换字/换位统一提交一次
+    if (commitWorkingLines() === false) return; // 结构不符：留在修改页继续调整
     currentLineIndex = -1;
     currentSpan = null;
     var hint = document.getElementById('candidate-hint');

@@ -264,13 +264,14 @@
   }
   function checkHeZhang(lines, pattern) {
     var c = make('hezhang', '合掌');
-    var cc = pattern.charCount;
+    var cc = pattern.charCount || 0; // 0 = 不定长（古体杂言）：按上下句等长比对
     var suspects = 0;
     for (var u = 0; u + 1 < lines.length; u += 2) {
       var a = charsOf(lines[u]), b = charsOf(lines[u + 1]);
-      if (a.length !== cc || b.length !== cc) continue;
+      var len = cc || a.length;
+      if (!len || len !== a.length || len !== b.length) continue;
       var syn = 0, weak = 0;
-      for (var j = 0; j < cc; j++) {
+      for (var j = 0; j < len; j++) {
         if (a[j] === b[j]) continue;
         if (isSynonym(a[j], b[j])) syn++;
         else {
